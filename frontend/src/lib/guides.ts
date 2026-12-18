@@ -111,7 +111,7 @@ export const guides: Guide[] = [
       {
         target: "dashboard-expiring",
         title: "Produits qui périment bientôt",
-        text: "Lots dont la date de péremption approche. Le nombre de jours d'alerte se règle dans Paramètres.",
+        text: "Lots dont la date de péremption approche. Le nombre de jours d'alerte se règle dans Paramètres. En rouge : lots déjà périmés, non vendables, à retirer du stock depuis « Produits ».",
       },
       {
         target: "dashboard-slow",
@@ -146,12 +146,12 @@ export const guides: Guide[] = [
       {
         target: "table",
         title: "La liste des produits",
-        text: "Le code à 3 lettres indique la catégorie. Les produits désactivés apparaissent grisés.",
+        text: "Le code à 3 lettres indique la catégorie. Les produits désactivés apparaissent grisés. Un badge rouge « X périmés » signale du stock périmé, non vendable.",
       },
       {
         target: "row-actions",
         title: "Les actions",
-        text: "Survolez une icône pour voir son nom : unités de vente (vendre aussi à la boîte, par ex.), ajuster le stock (corriger une quantité, ajouter une date de péremption), modifier, désactiver.",
+        text: "Survolez une icône pour voir son nom : unités de vente (vendre aussi à la boîte, par ex.), ajuster le stock (corriger une quantité, ajouter une date de péremption, retirer un lot périmé ou corriger sa date), modifier, désactiver.",
         roles: MANAGERS,
       },
     ],

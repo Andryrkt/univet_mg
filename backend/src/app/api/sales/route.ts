@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireRole, ApiError, handleApiError } from "@/lib/api-helpers";
-import { consumeBatchesFefo } from "@/lib/stock-batches";
+import { consumeBatchesFefo, getExpiredQuantity } from "@/lib/stock-batches";
 import { parsePagination, paginatedResponse } from "@/lib/pagination";
 
 export async function GET(request: Request) {
@@ -115,9 +115,16 @@ export async function POST(request: Request) {
         const stock = await tx.productStock.findUnique({
           where: { productId_locationId: { productId: item.productId, locationId: body.locationId } },
         });
-        const availableQuantity = stock?.quantity ?? 0;
+        // Les lots périmés restent en stock jusqu'à leur retrait mais ne sont pas vendables.
+        const expiredQuantity = await getExpiredQuantity(tx, item.productId, body.locationId);
+        const availableQuantity = Math.max((stock?.quantity ?? 0) - expiredQuantity, 0);
         if (availableQuantity < baseQuantity) {
-          throw new ApiError(400, `Stock insuffisant pour "${product.name}" (disponible: ${availableQuantity})`);
+          throw new ApiError(
+            400,
+            expiredQuantity > 0
+              ? `Stock vendable insuffisant pour "${product.name}" (disponible: ${availableQuantity}, périmé non vendable: ${expiredQuantity})`
+              : `Stock insuffisant pour "${product.name}" (disponible: ${availableQuantity})`
+          );
         }
 
         const subtotal = unitPrice.mul(item.quantity);
@@ -188,6 +195,7 @@ export async function POST(request: Request) {
           productId: update.productId,
           locationId: body.locationId,
           quantity: update.baseQuantity,
+          excludeExpired: true,
         });
         for (const c of consumed) {
           await tx.stockMovement.create({

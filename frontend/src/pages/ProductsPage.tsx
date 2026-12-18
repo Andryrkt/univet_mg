@@ -11,12 +11,13 @@ import { AmountInput } from "../components/ui/AmountInput";
 import { Select } from "../components/ui/Select";
 import { Modal } from "../components/ui/Modal";
 import { HelpTooltip } from "../components/ui/HelpTooltip";
-import { PlusIcon, LayersIcon, PlusMinusIcon, PencilIcon, BanIcon } from "../components/ui/icons";
+import { PlusIcon, LayersIcon, PlusMinusIcon, PencilIcon, BanIcon, TrashIcon, XIcon } from "../components/ui/icons";
 import { IconButton } from "../components/ui/IconButton";
 import { SearchInput } from "../components/ui/SearchInput";
 import { useClientPagination } from "../hooks/useClientPagination";
 import { TableContainer } from "../components/ui/TableContainer";
 import { Pagination } from "../components/ui/Pagination";
+import { expiredQuantity, formatExpiryDate, isExpired } from "../lib/expiry";
 
 function totalStock(product: Product): number {
   return product.stocks.reduce((sum, s) => sum + s.quantity, 0);
@@ -30,6 +31,7 @@ type FormState = {
   purchasePrice: string;
   sellingPrice: string;
   alertThreshold: string;
+  expiryRequired: boolean;
 };
 
 const emptyForm: FormState = {
@@ -40,7 +42,10 @@ const emptyForm: FormState = {
   purchasePrice: "",
   sellingPrice: "",
   alertThreshold: "0",
+  expiryRequired: false,
 };
+
+const emptyAdjustForm = { locationId: "", quantity: "", note: "", expiryDate: "", productBatchId: "" };
 
 export function ProductsPage() {
   const { user } = useAuth();
@@ -59,7 +64,9 @@ export function ProductsPage() {
   const [search, setSearch] = useState("");
 
   const [adjustTarget, setAdjustTarget] = useState<Product | null>(null);
-  const [adjustForm, setAdjustForm] = useState({ locationId: "", quantity: "", note: "", expiryDate: "" });
+  const [adjustForm, setAdjustForm] = useState(emptyAdjustForm);
+  const [batchEdit, setBatchEdit] = useState<{ id: string; expiryDate: string } | null>(null);
+  const [batchSaving, setBatchSaving] = useState(false);
   const [adjustSaving, setAdjustSaving] = useState(false);
   const [adjustIsFirstStock, setAdjustIsFirstStock] = useState(false);
 
@@ -106,6 +113,7 @@ export function ProductsPage() {
       purchasePrice: String(product.purchasePrice ?? ""),
       sellingPrice: String(product.sellingPrice),
       alertThreshold: String(product.alertThreshold),
+      expiryRequired: product.expiryRequired,
     });
     setModalOpen(true);
   }
@@ -122,6 +130,7 @@ export function ProductsPage() {
       purchasePrice: Number(form.purchasePrice),
       sellingPrice: Number(form.sellingPrice),
       alertThreshold: Number(form.alertThreshold),
+      expiryRequired: form.expiryRequired,
     };
     try {
       if (editing) {
@@ -133,7 +142,7 @@ export function ProductsPage() {
         setModalOpen(false);
         await load();
         setAdjustTarget(created);
-        setAdjustForm({ locationId: locations[0]?.id ?? "", quantity: "", note: "", expiryDate: "" });
+        setAdjustForm({ ...emptyAdjustForm, locationId: locations[0]?.id ?? "" });
         setAdjustIsFirstStock(true);
       }
     } catch (e) {
@@ -196,9 +205,41 @@ export function ProductsPage() {
 
   function openAdjust(product: Product) {
     setAdjustTarget(product);
-    setAdjustForm({ locationId: locations[0]?.id ?? "", quantity: "", note: "", expiryDate: "" });
+    setAdjustForm({ ...emptyAdjustForm, locationId: locations[0]?.id ?? "" });
     setAdjustIsFirstStock(false);
+    setBatchEdit(null);
     setError(null);
+  }
+
+  // Prépare le retrait complet d'un lot précis : l'utilisateur vérifie puis clique sur « Appliquer ».
+  function prepareBatchWithdrawal(batch: Product["batches"][number]) {
+    setBatchEdit(null);
+    setAdjustForm({
+      locationId: batch.locationId,
+      quantity: String(-batch.quantityRemaining),
+      note: isExpired(batch.expiryDate) ? "Produit périmé" : "",
+      expiryDate: "",
+      productBatchId: batch.id,
+    });
+  }
+
+  async function handleBatchDateSave() {
+    if (!adjustTarget || !batchEdit) return;
+    setBatchSaving(true);
+    setError(null);
+    try {
+      const updated = await api.patch<Product>(`/products/${adjustTarget.id}/batches/${batchEdit.id}`, {
+        expiryDate: batchEdit.expiryDate || null,
+      });
+      setAdjustTarget(updated);
+      setAdjustForm((prev) => ({ ...prev, productBatchId: "" }));
+      setBatchEdit(null);
+      await load();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Erreur lors de la correction de la date");
+    } finally {
+      setBatchSaving(false);
+    }
   }
 
   async function handleAdjustSubmit(e: FormEvent) {
@@ -212,6 +253,7 @@ export function ProductsPage() {
         quantity: Number(adjustForm.quantity),
         note: adjustForm.note || null,
         expiryDate: Number(adjustForm.quantity) > 0 ? adjustForm.expiryDate || undefined : undefined,
+        productBatchId: Number(adjustForm.quantity) < 0 ? adjustForm.productBatchId || undefined : undefined,
       });
       setAdjustTarget(null);
       setAdjustIsFirstStock(false);
@@ -261,6 +303,7 @@ export function ProductsPage() {
   }
 
   const sellUnitsTarget = products.find((p) => p.id === sellUnitsTargetId) ?? null;
+  const batchesAtLocation = adjustTarget?.batches.filter((b) => b.locationId === adjustForm.locationId) ?? [];
 
   const filteredProducts = search
     ? products.filter((p) => {
@@ -340,6 +383,14 @@ export function ProductsPage() {
                 <td className="px-4 py-2 text-slate-700 dark:text-slate-300">
                   {p.name}
                   {p.sku ? <span className="ml-1 text-xs text-slate-400 dark:text-slate-500">({p.sku})</span> : null}
+                  {expiredQuantity(p) > 0 && (
+                    <span
+                      className="ml-2 rounded bg-red-50 px-1.5 py-0.5 text-xs font-medium text-red-700 dark:bg-red-500/10 dark:text-red-300"
+                      title="Lots périmés : non vendables, à retirer du stock via « Ajuster le stock »"
+                    >
+                      {expiredQuantity(p)} périmé{expiredQuantity(p) > 1 ? "s" : ""}
+                    </span>
+                  )}
                 </td>
                 <td className="px-4 py-2 text-slate-700 dark:text-slate-300">
                   <span className="rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 font-mono text-xs font-medium text-slate-600 dark:text-slate-400">
@@ -471,6 +522,16 @@ export function ProductsPage() {
             value={form.alertThreshold}
             onChange={(e) => setForm({ ...form, alertThreshold: e.target.value })}
           />
+          <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+            <input
+              type="checkbox"
+              className="h-4 w-4 rounded border-slate-300 dark:border-slate-700"
+              checked={form.expiryRequired}
+              onChange={(e) => setForm({ ...form, expiryRequired: e.target.checked })}
+            />
+            Date de péremption obligatoire
+            <HelpTooltip text="À cocher pour les médicaments, vaccins et autres produits périssables : chaque entrée en stock (réception de commande, ajustement positif) devra alors indiquer une date de péremption." />
+          </label>
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="secondary" onClick={() => setModalOpen(false)}>
               Annuler
@@ -487,6 +548,7 @@ export function ProductsPage() {
         onClose={() => {
           setAdjustTarget(null);
           setAdjustIsFirstStock(false);
+          setBatchEdit(null);
         }}
         title={
           adjustTarget
@@ -523,7 +585,7 @@ export function ProductsPage() {
               }
               required
               value={adjustForm.locationId}
-              onChange={(e) => setAdjustForm({ ...adjustForm, locationId: e.target.value })}
+              onChange={(e) => setAdjustForm({ ...adjustForm, locationId: e.target.value, productBatchId: "" })}
             >
               <option value="">Sélectionner…</option>
               {locations.map((l) => (
@@ -536,21 +598,61 @@ export function ProductsPage() {
               Stock actuel à cet emplacement :{" "}
               {adjustTarget.stocks.find((s) => s.locationId === adjustForm.locationId)?.quantity ?? 0}
             </p>
-            {adjustForm.locationId &&
-              adjustTarget.batches.filter((b) => b.locationId === adjustForm.locationId).length > 0 && (
-                <ul className="rounded-lg border border-slate-200 dark:border-slate-800 text-xs">
-                  {adjustTarget.batches
-                    .filter((b) => b.locationId === adjustForm.locationId)
-                    .map((b) => (
-                      <li key={b.id} className="flex justify-between border-b border-slate-100 dark:border-slate-800 px-3 py-1 last:border-0">
-                        <span className="text-slate-500 dark:text-slate-400">
-                          {b.expiryDate ? `Périme le ${new Date(b.expiryDate).toLocaleDateString()}` : "Sans date de péremption"}
+            {adjustForm.locationId && batchesAtLocation.length > 0 && (
+              <ul className="rounded-lg border border-slate-200 dark:border-slate-800 text-xs">
+                {batchesAtLocation.map((b) => {
+                  const expired = isExpired(b.expiryDate);
+                  return (
+                    <li
+                      key={b.id}
+                      className={`flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 px-3 py-1 last:border-0 ${
+                        expired ? "bg-red-50/60 dark:bg-red-500/5" : ""
+                      }`}
+                    >
+                      {batchEdit?.id === b.id ? (
+                        <span className="flex flex-1 items-center gap-1.5">
+                          <input
+                            type="date"
+                            className="rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                            value={batchEdit.expiryDate}
+                            onChange={(e) => setBatchEdit({ ...batchEdit, expiryDate: e.target.value })}
+                          />
+                          <Button className="px-2 py-0.5 text-xs" onClick={handleBatchDateSave} disabled={batchSaving}>
+                            {batchSaving ? "…" : "Enregistrer"}
+                          </Button>
+                          <IconButton label="Annuler" onClick={() => setBatchEdit(null)}>
+                            <XIcon />
+                          </IconButton>
                         </span>
+                      ) : (
+                        <span className={expired ? "font-medium text-red-700 dark:text-red-300" : "text-slate-500 dark:text-slate-400"}>
+                          {b.expiryDate
+                            ? `${expired ? "Périmé depuis le" : "Périme le"} ${formatExpiryDate(b.expiryDate)}`
+                            : "Sans date de péremption"}
+                          {expired && " — non vendable"}
+                        </span>
+                      )}
+                      <span className="flex items-center gap-1">
                         <span className="font-medium text-slate-700 dark:text-slate-300">{b.quantityRemaining}</span>
-                      </li>
-                    ))}
-                </ul>
-              )}
+                        {batchEdit?.id !== b.id && (
+                          <>
+                            <IconButton
+                              label="Corriger la date"
+                              onClick={() => setBatchEdit({ id: b.id, expiryDate: b.expiryDate ? b.expiryDate.slice(0, 10) : "" })}
+                            >
+                              <PencilIcon className="h-3.5 w-3.5" />
+                            </IconButton>
+                            <IconButton label="Retirer ce lot" variant="danger" onClick={() => prepareBatchWithdrawal(b)}>
+                              <TrashIcon className="h-3.5 w-3.5" />
+                            </IconButton>
+                          </>
+                        )}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
             <Input
               label={
                 <span className="inline-flex items-center gap-1.5">
@@ -564,15 +666,44 @@ export function ProductsPage() {
               value={adjustForm.quantity}
               onChange={(e) => setAdjustForm({ ...adjustForm, quantity: e.target.value })}
             />
+            {Number(adjustForm.quantity) < 0 && batchesAtLocation.length > 0 && (
+              <Select
+                label={
+                  <span className="inline-flex items-center gap-1.5">
+                    Lot à retirer
+                    <HelpTooltip text="Par défaut, la quantité est retirée du lot qui périme le plus tôt. Choisissez un lot précis pour retirer par exemple un lot périmé ou abîmé." />
+                  </span>
+                }
+                value={adjustForm.productBatchId}
+                onChange={(e) => setAdjustForm({ ...adjustForm, productBatchId: e.target.value })}
+              >
+                <option value="">Automatique (le plus proche de la péremption)</option>
+                {batchesAtLocation.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.expiryDate
+                      ? `${isExpired(b.expiryDate) ? "Périmé" : "Périme"} le ${formatExpiryDate(b.expiryDate)}`
+                      : "Sans date de péremption"}{" "}
+                    — {b.quantityRemaining} en stock
+                  </option>
+                ))}
+              </Select>
+            )}
             {Number(adjustForm.quantity) > 0 && (
               <Input
                 label={
                   <span className="inline-flex items-center gap-1.5">
-                    Date de péremption (optionnel)
-                    <HelpTooltip text="Si vous en indiquez une, cette quantité forme un nouveau lot suivi séparément, visible dans « Mouvements de stock » et dans les alertes de péremption du tableau de bord." />
+                    {adjustTarget.expiryRequired ? "Date de péremption" : "Date de péremption (optionnel)"}
+                    <HelpTooltip
+                      text={
+                        adjustTarget.expiryRequired
+                          ? "Obligatoire pour ce produit. La quantité forme un lot suivi séparément, visible dans « Mouvements de stock » et dans les alertes de péremption du tableau de bord."
+                          : "Si vous en indiquez une, cette quantité forme un nouveau lot suivi séparément, visible dans « Mouvements de stock » et dans les alertes de péremption du tableau de bord."
+                      }
+                    />
                   </span>
                 }
                 type="date"
+                required={adjustTarget.expiryRequired}
                 value={adjustForm.expiryDate}
                 onChange={(e) => setAdjustForm({ ...adjustForm, expiryDate: e.target.value })}
               />

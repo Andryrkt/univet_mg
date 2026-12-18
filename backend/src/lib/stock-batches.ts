@@ -3,20 +3,58 @@ import { ApiError } from "@/lib/api-helpers";
 
 type Tx = Prisma.TransactionClient;
 
+// Début du jour courant, au format des dates de péremption enregistrées
+// (minuit UTC de la date saisie). Un lot reste vendable le jour de sa date de
+// péremption et devient périmé le lendemain.
+export function startOfToday(): Date {
+  const now = new Date();
+  return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+}
+
+export function isExpired(expiryDate: Date | null): boolean {
+  return expiryDate !== null && expiryDate.getTime() < startOfToday().getTime();
+}
+
+// Lit une date de péremption envoyée par le client ("AAAA-MM-JJ" ou ISO).
+// Retourne null si absente, lève une erreur si invalide.
+export function parseExpiryDate(raw: unknown): Date | null {
+  if (raw === undefined || raw === null || raw === "") return null;
+  if (typeof raw !== "string") throw new ApiError(400, "Date de péremption invalide");
+  const date = new Date(raw.length === 10 ? `${raw}T00:00:00.000Z` : raw);
+  if (Number.isNaN(date.getTime())) throw new ApiError(400, "Date de péremption invalide");
+  return date;
+}
+
+// Quantité d'un produit à un emplacement appartenant à des lots périmés : elle
+// reste en stock (jusqu'à son retrait) mais ne peut plus être vendue.
+export async function getExpiredQuantity(tx: Tx, productId: string, locationId: string): Promise<number> {
+  const result = await tx.productBatch.aggregate({
+    where: { productId, locationId, quantityRemaining: { gt: 0 }, expiryDate: { lt: startOfToday() } },
+    _sum: { quantityRemaining: true },
+  });
+  return result._sum.quantityRemaining ?? 0;
+}
+
 // Consomme `quantity` unités du stock d'un produit à un emplacement en suivant
 // l'ordre FEFO (first-expire-first-out) : les lots dont la péremption est la
 // plus proche sont vidés en premier ; les lots sans date connue sont consommés
-// en dernier. Retourne le détail des lots réellement consommés, pour tracer
-// chaque mouvement de stock jusqu'à son lot d'origine.
+// en dernier. Avec `excludeExpired` (ventes), les lots périmés sont ignorés.
+// Retourne le détail des lots réellement consommés, pour tracer chaque
+// mouvement de stock jusqu'à son lot d'origine.
 export async function consumeBatchesFefo(
   tx: Tx,
-  params: { productId: string; locationId: string; quantity: number }
+  params: { productId: string; locationId: string; quantity: number; excludeExpired?: boolean }
 ): Promise<{ productBatchId: string; quantity: number }[]> {
-  const { productId, locationId, quantity } = params;
+  const { productId, locationId, quantity, excludeExpired = false } = params;
   if (quantity <= 0) return [];
 
   const batches = await tx.productBatch.findMany({
-    where: { productId, locationId, quantityRemaining: { gt: 0 } },
+    where: {
+      productId,
+      locationId,
+      quantityRemaining: { gt: 0 },
+      ...(excludeExpired ? { OR: [{ expiryDate: null }, { expiryDate: { gte: startOfToday() } }] } : {}),
+    },
   });
   batches.sort((a, b) => {
     const aTime = a.expiryDate ? a.expiryDate.getTime() : Infinity;
@@ -39,7 +77,12 @@ export async function consumeBatchesFefo(
   }
 
   if (remaining > 0) {
-    throw new ApiError(400, "Stock insuffisant (incohérence des lots) — contactez un administrateur");
+    throw new ApiError(
+      400,
+      excludeExpired
+        ? "Stock vendable insuffisant : une partie du stock est périmée et ne peut pas être vendue"
+        : "Stock insuffisant (incohérence des lots) — contactez un administrateur"
+    );
   }
 
   return consumed;

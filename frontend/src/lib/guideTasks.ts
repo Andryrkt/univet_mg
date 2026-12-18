@@ -37,7 +37,8 @@ export const guideTasks: GuideTask[] = [
     title: "Gérer le stock d'un produit",
     content: [
       "Dans « Produits », l'icône « Ajuster le stock » (plus/moins) de chaque ligne permet de corriger une quantité (positive pour ajouter, négative pour retirer), avec un motif optionnel.",
-      "Si vous ajoutez du stock, vous pouvez indiquer une date de péremption : elle sera suivie automatiquement (voir « Suivi des lots et péremptions » ci-dessous).",
+      "Si vous ajoutez du stock, vous pouvez indiquer une date de péremption : elle sera suivie automatiquement (voir « Suivi des lots et des péremptions » ci-dessous). Elle est obligatoire pour les produits marqués « Date de péremption obligatoire ».",
+      "Si vous retirez du stock, la quantité est prise par défaut dans le lot qui périme le plus tôt. Le champ « Lot à retirer » permet de choisir un lot précis.",
       "Le seuil d'alerte stock (dans la fiche produit) déclenche une alerte sur le tableau de bord quand le stock passe en dessous.",
     ],
   },
@@ -46,7 +47,7 @@ export const guideTasks: GuideTask[] = [
     title: "Réceptionner une commande fournisseur",
     content: [
       "Dans « Commandes fournisseurs », créez une commande puis ouvrez-la pour la réceptionner (en une ou plusieurs fois si la livraison est partielle).",
-      "Indiquez la date de péremption de chaque produit reçu si elle est connue : elle permet de suivre les produits qui périment bientôt.",
+      "Indiquez la date de péremption de chaque produit reçu : elle permet de suivre les produits qui périment bientôt. Elle est obligatoire pour les produits marqués « Date de péremption obligatoire » (mention « obligatoire » sous le champ).",
       "Une commande peut être clôturée si le solde restant ne sera jamais livré, sans perdre ce qui a déjà été reçu.",
     ],
   },
@@ -62,7 +63,12 @@ export const guideTasks: GuideTask[] = [
     id: "peremption",
     title: "Suivi des lots et des péremptions",
     content: [
-      "Le tableau de bord affiche « Produits qui périment bientôt » : la fenêtre d'alerte (nombre de jours avant échéance) se règle dans Paramètres.",
+      "Chaque quantité entrée en stock avec une date de péremption forme un lot, propre à un produit et à un emplacement. Les ventes prennent toujours le lot qui périme le plus tôt ; les lots sans date partent en dernier.",
+      "Un lot reste vendable jusqu'à sa date de péremption incluse. À partir du lendemain, il est périmé : il reste en stock mais ne peut plus être vendu. Au point de vente, le stock affiché ne le compte pas. Dans « Produits », un badge rouge « X périmés » le signale.",
+      "Pour sortir un lot périmé du stock : « Produits » → « Ajuster le stock » → choisissez l'emplacement → icône corbeille « Retirer ce lot » sur la ligne du lot. Le formulaire est prérempli (quantité du lot, motif « Produit périmé ») : vérifiez puis cliquez sur « Appliquer ».",
+      "Pour corriger une date mal saisie : même fenêtre, icône crayon « Corriger la date » sur la ligne du lot (Admin et Modérateur). Si un autre lot porte déjà la nouvelle date, les deux lots sont fusionnés. La correction est tracée dans « Mouvements de stock ».",
+      "Pour les médicaments, vaccins et autres produits périssables, cochez « Date de péremption obligatoire » dans la fiche produit : aucune entrée en stock ne sera alors acceptée sans date.",
+      "Le tableau de bord affiche « Produits qui périment bientôt » : la fenêtre d'alerte (nombre de jours avant échéance) se règle dans Paramètres. Les lots déjà périmés y apparaissent en rouge tant qu'ils n'ont pas été retirés.",
       "Le tableau de bord affiche aussi « Produits peu vendus » : les produits actifs sans aucune vente depuis un certain nombre de jours (réglable dans Paramètres).",
     ],
   },

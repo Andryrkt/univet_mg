@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireRole, ApiError, handleApiError } from "@/lib/api-helpers";
-import { addToBatch, consumeBatchesFefo } from "@/lib/stock-batches";
+import { addToBatch, consumeBatchesFefo, parseExpiryDate } from "@/lib/stock-batches";
 
 export async function POST(request: Request, { params }: { params: { id: string } }) {
   try {
@@ -16,9 +16,26 @@ export async function POST(request: Request, { params }: { params: { id: string 
       return NextResponse.json({ error: "quantity doit être un entier non nul" }, { status: 400 });
     }
 
+    const expiryDate = quantity > 0 ? parseExpiryDate(body.expiryDate) : null;
+    const productBatchId: string | null = quantity < 0 && body.productBatchId ? String(body.productBatchId) : null;
+
     const updated = await prisma.$transaction(async (tx) => {
       const product = await tx.product.findUnique({ where: { id: params.id } });
       if (!product) throw new ApiError(404, "Produit introuvable");
+      if (quantity > 0 && product.expiryRequired && !expiryDate) {
+        throw new ApiError(400, `La date de péremption est obligatoire pour "${product.name}"`);
+      }
+
+      // Retrait ciblé : le lot doit appartenir à ce produit et à cet emplacement.
+      const targetBatch = productBatchId ? await tx.productBatch.findUnique({ where: { id: productBatchId } }) : null;
+      if (productBatchId) {
+        if (!targetBatch || targetBatch.productId !== params.id || targetBatch.locationId !== body.locationId) {
+          throw new ApiError(400, "Lot introuvable pour ce produit à cet emplacement");
+        }
+        if (targetBatch.quantityRemaining < -quantity) {
+          throw new ApiError(400, `Quantité supérieure au contenu du lot (reste: ${targetBatch.quantityRemaining})`);
+        }
+      }
 
       const stock = await tx.productStock.findUnique({
         where: { productId_locationId: { productId: params.id, locationId: body.locationId } },
@@ -39,7 +56,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
         const productBatchId = await addToBatch(tx, {
           productId: params.id,
           locationId: body.locationId,
-          expiryDate: body.expiryDate ? new Date(body.expiryDate) : null,
+          expiryDate,
           quantity,
         });
         await tx.stockMovement.create({
@@ -54,11 +71,20 @@ export async function POST(request: Request, { params }: { params: { id: string 
           },
         });
       } else {
-        const consumed = await consumeBatchesFefo(tx, {
-          productId: params.id,
-          locationId: body.locationId,
-          quantity: -quantity,
-        });
+        let consumed: { productBatchId: string; quantity: number }[];
+        if (targetBatch) {
+          await tx.productBatch.update({
+            where: { id: targetBatch.id },
+            data: { quantityRemaining: { decrement: -quantity } },
+          });
+          consumed = [{ productBatchId: targetBatch.id, quantity: -quantity }];
+        } else {
+          consumed = await consumeBatchesFefo(tx, {
+            productId: params.id,
+            locationId: body.locationId,
+            quantity: -quantity,
+          });
+        }
         for (const c of consumed) {
           await tx.stockMovement.create({
             data: {
