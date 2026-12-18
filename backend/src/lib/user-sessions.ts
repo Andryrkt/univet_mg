@@ -57,6 +57,15 @@ export async function endUserSession(sessionId: string, endedById: string | null
   return result.count > 0;
 }
 
+// Ferme les sessions d'un utilisateur sauf celle indiquée (changement de son propre mot de passe)
+export async function endOtherUserSessions(userId: string, keepSessionId: string) {
+  const result = await prisma.userSession.updateMany({
+    where: { userId, endedAt: null, id: { not: keepSessionId } },
+    data: { endedAt: new Date() },
+  });
+  return result.count;
+}
+
 export async function endAllUserSessions(userId: string, endedById: string | null = null) {
   const result = await prisma.userSession.updateMany({
     where: { userId, endedAt: null },

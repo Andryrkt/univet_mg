@@ -16,6 +16,7 @@ export function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [forgotOpen, setForgotOpen] = useState(false);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -60,6 +61,34 @@ export function LoginPage() {
         <Button type="submit" className="w-full" disabled={loading}>
           {loading ? "Connexion…" : "Se connecter"}
         </Button>
+
+        <div className="text-center">
+          <button
+            type="button"
+            onClick={() => setForgotOpen((open) => !open)}
+            aria-expanded={forgotOpen}
+            aria-controls="forgot-password-help"
+            className="text-sm text-slate-500 hover:text-slate-900 hover:underline dark:text-slate-400 dark:hover:text-slate-100"
+          >
+            Mot de passe oublié ?
+          </button>
+        </div>
+        {forgotOpen && (
+          <div
+            id="forgot-password-help"
+            className="space-y-1.5 rounded-lg bg-slate-50 px-3 py-2.5 text-sm text-slate-600 dark:bg-slate-800/60 dark:text-slate-300"
+          >
+            <p>
+              Demandez à un <span className="font-medium">administrateur du cabinet</span> de réinitialiser votre mot de passe
+              (page Utilisateurs). Il vous communiquera un mot de passe provisoire.
+            </p>
+            <p>Une fois connecté, changez-le avec « Mot de passe » en haut de l'écran.</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Vous êtes le seul administrateur ? La personne qui gère le serveur peut le réinitialiser (voir le README, section
+              « Mot de passe oublié »).
+            </p>
+          </div>
+        )}
       </form>
     </div>
   );

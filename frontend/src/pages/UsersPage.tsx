@@ -7,7 +7,9 @@ import { PasswordInput } from "../components/ui/PasswordInput";
 import { Select } from "../components/ui/Select";
 import { Modal } from "../components/ui/Modal";
 import { HelpTooltip } from "../components/ui/HelpTooltip";
-import { PlusIcon, BanIcon, RotateCcwIcon } from "../components/ui/icons";
+import { PlusIcon, BanIcon, RotateCcwIcon, KeyIcon } from "../components/ui/icons";
+import { useAuth } from "../context/AuthContext";
+import { PASSWORD_MIN_LENGTH } from "../components/account/ChangePasswordModal";
 import { IconButton } from "../components/ui/IconButton";
 import { SearchInput } from "../components/ui/SearchInput";
 import { useClientPagination } from "../hooks/useClientPagination";
@@ -24,6 +26,12 @@ export function UsersPage() {
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState("");
+  const { user: currentUser } = useAuth();
+  const [resetTarget, setResetTarget] = useState<User | null>(null);
+  const [resetForm, setResetForm] = useState({ newPassword: "", confirm: "" });
+  const [resetError, setResetError] = useState<string | null>(null);
+  const [resetSaving, setResetSaving] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   async function load() {
     try {
@@ -65,6 +73,36 @@ export function UsersPage() {
     }
   }
 
+  function openReset(user: User) {
+    setResetTarget(user);
+    setResetForm({ newPassword: "", confirm: "" });
+    setResetError(null);
+  }
+
+  async function handleReset(e: FormEvent) {
+    e.preventDefault();
+    if (!resetTarget) return;
+    setResetError(null);
+    if (resetForm.newPassword.length < PASSWORD_MIN_LENGTH) {
+      setResetError(`Le mot de passe doit contenir au moins ${PASSWORD_MIN_LENGTH} caractères.`);
+      return;
+    }
+    if (resetForm.newPassword !== resetForm.confirm) {
+      setResetError("La confirmation ne correspond pas au mot de passe.");
+      return;
+    }
+    setResetSaving(true);
+    try {
+      await api.post(`/users/${resetTarget.id}/password`, { newPassword: resetForm.newPassword });
+      setNotice(`Mot de passe de ${resetTarget.name} réinitialisé. Communiquez-le-lui : il a été déconnecté de tous ses appareils.`);
+      setResetTarget(null);
+    } catch (err) {
+      setResetError(err instanceof ApiError ? err.message : "Réinitialisation impossible");
+    } finally {
+      setResetSaving(false);
+    }
+  }
+
   const filteredUsers = search
     ? users.filter((u) => {
         const q = search.toLowerCase();
@@ -92,6 +130,9 @@ export function UsersPage() {
       <SearchInput value={search} onChange={setSearch} placeholder="Rechercher par nom, email, rôle…" className="max-w-sm" />
 
       {error && <p className="rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
+      {notice && (
+        <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">{notice}</p>
+      )}
 
       <TableContainer scrollKey={page}>
         <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-sm">
@@ -129,7 +170,12 @@ export function UsersPage() {
                 <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{u.role}</td>
                 <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{u.isActive ? "Actif" : "Désactivé"}</td>
                 <td className="px-4 py-2">
-                  <div data-tour="row-actions" className="flex items-center justify-end">
+                  <div data-tour="row-actions" className="flex items-center justify-end gap-0.5">
+                    {u.id !== currentUser?.id && (
+                      <IconButton label="Réinitialiser le mot de passe" onClick={() => openReset(u)}>
+                        <KeyIcon />
+                      </IconButton>
+                    )}
                     {u.isActive ? (
                       <IconButton label="Désactiver" variant="danger" onClick={() => toggleActive(u)}>
                         <BanIcon />
@@ -148,6 +194,41 @@ export function UsersPage() {
       </TableContainer>
       <Pagination page={page} totalPages={totalPages} total={total} onChange={setPage} />
 
+      <Modal open={resetTarget !== null} onClose={() => setResetTarget(null)} title={`Réinitialiser le mot de passe — ${resetTarget?.name ?? ""}`}>
+        <form onSubmit={handleReset} className="space-y-3">
+          <p className="text-sm text-slate-600 dark:text-slate-400">
+            À utiliser quand l'utilisateur a oublié son mot de passe. Il sera déconnecté de tous ses appareils ; communiquez-lui
+            le nouveau mot de passe, il pourra ensuite le changer lui-même avec « Mot de passe » en haut de l'écran.
+          </p>
+          <PasswordInput
+            label="Nouveau mot de passe"
+            required
+            autoComplete="new-password"
+            value={resetForm.newPassword}
+            onChange={(e) => setResetForm({ ...resetForm, newPassword: e.target.value })}
+          />
+          <PasswordInput
+            label="Confirmer le mot de passe"
+            required
+            autoComplete="new-password"
+            value={resetForm.confirm}
+            onChange={(e) => setResetForm({ ...resetForm, confirm: e.target.value })}
+          />
+          <p className="text-xs text-slate-500 dark:text-slate-400">Au moins {PASSWORD_MIN_LENGTH} caractères.</p>
+          {resetError && (
+            <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300">{resetError}</p>
+          )}
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="secondary" onClick={() => setResetTarget(null)}>
+              Annuler
+            </Button>
+            <Button type="submit" disabled={resetSaving}>
+              {resetSaving ? "Enregistrement…" : "Réinitialiser"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Nouvel utilisateur">
         <form onSubmit={handleSubmit} className="space-y-3">
           <Input label="Nom" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
@@ -162,7 +243,7 @@ export function UsersPage() {
             label={
               <span className="inline-flex items-center gap-1.5">
                 Mot de passe
-                <HelpTooltip text="Mot de passe initial du compte, à communiquer vous-même à l'utilisateur." />
+                <HelpTooltip text="Mot de passe initial du compte (au moins 8 caractères), à communiquer vous-même à l'utilisateur. Il pourra le changer avec « Mot de passe » en haut de l'écran." />
               </span>
             }
             required

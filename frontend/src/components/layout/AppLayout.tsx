@@ -5,7 +5,8 @@ import { useSettings } from "../../context/SettingsContext";
 import { useTour } from "../../context/TourContext";
 import { TourOverlay } from "../onboarding/TourOverlay";
 import { ThemeToggle } from "../ui/ThemeToggle";
-import { ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, BookOpenIcon } from "../ui/icons";
+import { ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, BookOpenIcon, KeyIcon } from "../ui/icons";
+import { ChangePasswordModal } from "../account/ChangePasswordModal";
 import { navGroups } from "../../lib/navigation";
 
 const SIDEBAR_STORAGE_KEY = "univet-sidebar-collapsed";
@@ -27,6 +28,7 @@ export function AppLayout() {
   const { pathname } = useLocation();
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(SIDEBAR_STORAGE_KEY) === "true");
   const [closedGroups, setClosedGroups] = useState<string[]>(loadClosedGroups);
+  const [passwordOpen, setPasswordOpen] = useState(false);
 
   useEffect(() => {
     document.title = settings.name;
@@ -157,6 +159,16 @@ export function AppLayout() {
             <span data-tour="header-user" className="text-slate-600 dark:text-slate-400">
               {user.name} · <span className="font-medium">{user.role}</span>
             </span>
+            <button
+              type="button"
+              data-tour="change-password"
+              onClick={() => setPasswordOpen(true)}
+              title="Changer mon mot de passe"
+              className="inline-flex items-center gap-1 text-slate-400 hover:text-slate-900 dark:text-slate-500 dark:hover:text-slate-100"
+            >
+              <KeyIcon className="h-4 w-4" />
+              Mot de passe
+            </button>
             <button onClick={() => logout()} className="text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400">
               Déconnexion
             </button>
@@ -167,6 +179,7 @@ export function AppLayout() {
         </main>
       </div>
       {tourActive && <TourOverlay />}
+      <ChangePasswordModal open={passwordOpen} onClose={() => setPasswordOpen(false)} />
     </div>
   );
 }

@@ -19,6 +19,17 @@ export async function hashPassword(password: string) {
   return bcrypt.hash(password, 10);
 }
 
+export const PASSWORD_MIN_LENGTH = 8;
+
+// Règle commune à la création de compte, au changement et à la réinitialisation
+export function passwordError(password: unknown): string | null {
+  if (typeof password !== "string" || password.length < PASSWORD_MIN_LENGTH) {
+    return `Le mot de passe doit contenir au moins ${PASSWORD_MIN_LENGTH} caractères`;
+  }
+  if (password.length > 200) return "Le mot de passe est trop long";
+  return null;
+}
+
 export async function verifyPassword(password: string, hash: string) {
   return bcrypt.compare(password, hash);
 }

@@ -90,6 +90,16 @@ export const guideTasks: GuideTask[] = [
     ],
   },
   {
+    id: "mot-de-passe",
+    title: "Changer ou réinitialiser un mot de passe",
+    content: [
+      "Pour changer votre propre mot de passe : cliquez sur « Mot de passe » en haut de l'écran, saisissez le mot de passe actuel puis le nouveau (au moins 8 caractères) deux fois. Vos autres appareils connectés sont déconnectés.",
+      "Mot de passe oublié : demandez à un Admin. Dans « Utilisateurs », il clique sur l'icône clé de votre ligne et choisit un nouveau mot de passe qu'il vous communique. Vous êtes déconnecté de tous vos appareils.",
+      "Une fois reconnecté avec ce mot de passe provisoire, changez-le vous-même avec « Mot de passe ».",
+      "Le lien « Mot de passe oublié ? » de l'écran de connexion rappelle cette marche à suivre. Si le seul Admin a oublié le sien, la personne qui gère le serveur peut le réinitialiser avec une commande (voir le README).",
+    ],
+  },
+  {
     id: "roles",
     title: "Rôles et permissions",
     content: [

@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireRole, handleApiError } from "@/lib/api-helpers";
-import { hashPassword } from "@/lib/auth";
 import { endAllUserSessions } from "@/lib/user-sessions";
 
 export async function PATCH(request: Request, { params }: { params: { id: string } }) {
@@ -14,9 +13,6 @@ export async function PATCH(request: Request, { params }: { params: { id: string
       role: body.role,
       isActive: body.isActive,
     };
-    if (body.password) {
-      data.passwordHash = await hashPassword(body.password);
-    }
 
     const user = await prisma.user.update({
       where: { id: params.id },

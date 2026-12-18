@@ -79,6 +79,11 @@ export const guides: Guide[] = [
         title: "Votre profil",
         text: "Votre nom et votre rôle sont affichés ici, avec le bouton pour vous déconnecter.",
       },
+      {
+        target: "change-password",
+        title: "Votre mot de passe",
+        text: "Changez votre mot de passe à tout moment ici. Si vous l'avez oublié, demandez à un Admin de le réinitialiser.",
+      },
     ],
   },
 
@@ -439,13 +444,13 @@ export const guides: Guide[] = [
         title: "Utilisateurs",
         text: "Admin : accès complet. Modérateur : catalogue, achats, stock et ventes. Vendeur : ventes, clients et caisse.",
       },
-      { target: "add", title: "Ajouter un utilisateur", text: "Nom, email, mot de passe initial (à lui communiquer) et rôle." },
+      { target: "add", title: "Ajouter un utilisateur", text: "Nom, email, mot de passe initial (au moins 8 caractères, à lui communiquer) et rôle." },
       { target: "search", title: "Rechercher", text: "Par nom, email ou rôle." },
       { target: "table", title: "La liste", text: "Les comptes désactivés apparaissent grisés." },
       {
         target: "row-actions",
-        title: "Désactiver / réactiver",
-        text: "Un compte désactivé ne peut plus se connecter et est déconnecté immédiatement de tous ses appareils. Son historique est conservé.",
+        title: "Les actions",
+        text: "La clé réinitialise le mot de passe d'un utilisateur qui l'a oublié (il est déconnecté partout). Désactiver un compte l'empêche de se connecter, sans perdre son historique ; il peut être réactivé.",
       },
     ],
   },
