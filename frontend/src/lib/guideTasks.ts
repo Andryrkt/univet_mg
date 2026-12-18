@@ -1,5 +1,7 @@
 // Tâches courantes expliquées pas à pas (page Guide)
-export type GuideTask = { id: string; title: string; content: string[] };
+export type GuideTable = { headers: string[]; rows: string[][] };
+// table : tableau affiché après le texte (ex. matrice des droits par rôle)
+export type GuideTask = { id: string; title: string; content: string[]; table?: GuideTable; notes?: string[] };
 
 export const guideTasks: GuideTask[] = [
   {
@@ -103,9 +105,46 @@ export const guideTasks: GuideTask[] = [
     id: "roles",
     title: "Rôles et permissions",
     content: [
-      "Admin : accès complet, y compris utilisateurs et paramètres du cabinet.",
-      "Modérateur : gère le catalogue, les commandes fournisseurs, le stock et les ventes, mais pas les utilisateurs ni les paramètres.",
-      "Vendeur : se concentre sur les ventes, les clients et la caisse ; lecture seule sur le catalogue.",
+      "Admin : accès complet, y compris les utilisateurs, le suivi des connexions et les paramètres du cabinet.",
+      "Modérateur : tout sauf l'administration (utilisateurs, connexions, paramètres).",
+      "Vendeur : le comptoir — ventes, caisse, clients et dépenses — et la consultation du catalogue sans le prix d'achat. Il ne touche ni au stock, ni aux achats, ni à la configuration, et ne peut pas annuler une vente.",
+    ],
+    table: {
+      headers: ["Module", "Admin", "Modérateur", "Vendeur"],
+      rows: [
+        ["Tableau de bord, Guide", "Oui", "Oui", "Oui"],
+        [
+          "Produits",
+          "Complet",
+          "Complet : créer, modifier, désactiver, unités de vente, ajuster le stock",
+          "Lecture seule, sans le prix d'achat",
+        ],
+        ["Catégories, Unités", "Complet", "Complet", "Non"],
+        ["Fournisseurs, Commandes fournisseurs", "Complet", "Complet : commander, réceptionner, clôturer, annuler", "Non"],
+        ["Emplacements, Transferts de stock, Mouvements de stock", "Complet", "Complet", "Non"],
+        ["Point de vente", "Oui", "Oui", "Oui"],
+        [
+          "Historique des ventes",
+          "Complet",
+          "Voir, encaisser, ajouter des produits, annuler une vente",
+          "Voir, encaisser, ajouter des produits — pas d'annulation",
+        ],
+        ["Caisse (ouvrir, clôturer)", "Oui", "Oui", "Oui"],
+        [
+          "Clients et animaux",
+          "Complet",
+          "Complet : créer, modifier, supprimer",
+          "Créer un client, ajouter des animaux — ni modification ni suppression",
+        ],
+        ["Dépenses", "Voir et enregistrer", "Voir et enregistrer", "Voir et enregistrer"],
+        ["Catégories de dépenses", "Complet", "Complet", "Non"],
+        ["Utilisateurs, Connexions, Paramètres", "Complet", "Non", "Non"],
+      ],
+    },
+    notes: [
+      "Ces droits sont vérifiés par le serveur : même en tapant l'adresse d'une page, un utilisateur ne peut pas faire plus que ce qui est indiqué.",
+      "Tous les rôles peuvent changer leur propre mot de passe (« Mot de passe » en haut de l'écran) et sont déconnectés après 15 minutes sans activité.",
+      "Le vendeur voit toutes les dépenses du cabinet (tous emplacements et utilisateurs), ainsi que le chiffre d'affaires et les dépenses du jour sur le tableau de bord.",
     ],
   },
 ];

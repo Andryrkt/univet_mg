@@ -58,7 +58,11 @@ export function GuidePage() {
     .filter((group) => group.items.length > 0);
 
   const tasks = guideTasks.filter(
-    (t) => !query || normalize([t.title, ...t.content].join(" ")).includes(query)
+    (t) =>
+      !query ||
+      normalize(
+        [t.title, ...t.content, ...(t.table ? [...t.table.headers, ...t.table.rows.flat()] : []), ...(t.notes ?? [])].join(" ")
+      ).includes(query)
   );
 
   function launch(guide: Guide) {
@@ -202,14 +206,61 @@ export function GuidePage() {
                 <ChevronRightIcon className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${isOpen ? "rotate-90" : ""}`} />
               </button>
               {isOpen && (
-                <ol className="space-y-2 border-t border-slate-100 px-4 py-3 text-sm text-slate-600 dark:border-slate-800 dark:text-slate-400">
-                  {t.content.map((line, i) => (
-                    <li key={i} className="flex gap-2">
-                      <span className="text-slate-400 dark:text-slate-500">{i + 1}.</span>
-                      <span>{line}</span>
-                    </li>
-                  ))}
-                </ol>
+                <div className="space-y-3 border-t border-slate-100 px-4 py-3 text-sm text-slate-600 dark:border-slate-800 dark:text-slate-400">
+                  <ol className="space-y-2">
+                    {t.content.map((line, i) => (
+                      <li key={i} className="flex gap-2">
+                        <span className="text-slate-400 dark:text-slate-500">{i + 1}.</span>
+                        <span>{line}</span>
+                      </li>
+                    ))}
+                  </ol>
+                  {t.table && (
+                    <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800">
+                      <table className="min-w-full divide-y divide-slate-200 text-sm dark:divide-slate-800">
+                        <thead className="bg-slate-50 dark:bg-slate-950">
+                          <tr>
+                            {t.table.headers.map((h) => (
+                              <th key={h} className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-400">
+                                {h}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                          {t.table.rows.map((row) => (
+                            <tr key={row[0]} className="align-top">
+                              {row.map((cell, i) => (
+                                <td
+                                  key={i}
+                                  className={`px-3 py-2 ${
+                                    i === 0
+                                      ? "font-medium text-slate-800 dark:text-slate-200"
+                                      : cell === "Non"
+                                        ? "text-slate-400 dark:text-slate-500"
+                                        : "text-slate-700 dark:text-slate-300"
+                                  }`}
+                                >
+                                  {cell}
+                                </td>
+                              ))}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                  {t.notes && (
+                    <ul className="space-y-1 text-xs text-slate-500 dark:text-slate-400">
+                      {t.notes.map((note, i) => (
+                        <li key={i} className="flex gap-2">
+                          <span>•</span>
+                          <span>{note}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
               )}
             </div>
           );
