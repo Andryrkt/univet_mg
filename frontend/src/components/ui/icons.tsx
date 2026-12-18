@@ -331,3 +331,12 @@ export function BookOpenIcon({ className = "h-5 w-5" }: IconProps) {
     </svg>
   );
 }
+
+export function KeyIcon({ className = "h-4 w-4" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <circle cx="7.5" cy="15.5" r="4" />
+      <path d="m10.5 12.5 9-9M16 7l3 3M14 9l2 2" />
+    </svg>
+  );
+}

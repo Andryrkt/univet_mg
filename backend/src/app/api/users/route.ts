@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireRole, handleApiError } from "@/lib/api-helpers";
-import { hashPassword } from "@/lib/auth";
+import { hashPassword, passwordError } from "@/lib/auth";
 
 export async function GET(request: Request) {
   try {
@@ -26,6 +26,11 @@ export async function POST(request: Request) {
     }
     if (!["ADMIN", "MODERATOR", "SELLER"].includes(body.role)) {
       return NextResponse.json({ error: "role invalide" }, { status: 400 });
+    }
+
+    const invalidPassword = passwordError(body.password);
+    if (invalidPassword) {
+      return NextResponse.json({ error: invalidPassword }, { status: 400 });
     }
 
     const passwordHash = await hashPassword(body.password);

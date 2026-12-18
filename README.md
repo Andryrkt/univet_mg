@@ -39,7 +39,7 @@ Gère plusieurs **emplacements/points de vente**, chacun avec son propre stock p
 
 ## Compte de démarrage
 
-`admin@univet.mg` / `Admin123!` (à changer après la première connexion, page **Utilisateurs**). Personnalisable via `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` dans `.env` avant le premier seed.
+`admin@univet.mg` / `Admin123!` (à changer après la première connexion avec **Mot de passe** en haut de l'écran ; un Admin peut aussi réinitialiser le mot de passe d'un autre compte depuis la page **Utilisateurs**). Personnalisable via `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` dans `.env` avant le premier seed.
 
 ## Données d'exemple
 
