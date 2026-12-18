@@ -208,6 +208,10 @@ async function seedSampleData(adminId: string) {
       sellerId: adminId,
       locationId: location.id,
       totalAmount,
+      // Vente d'exemple payée comptant : montant encaissé et paiement cohérents avec le statut « Payé ».
+      amountPaid: totalAmount,
+      paymentStatus: "PAID",
+      payments: { create: [{ amount: totalAmount, method: "CASH", createdById: adminId }] },
       items: {
         create: saleLines.map((l) => ({
           productId: l.product.id,

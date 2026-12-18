@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireRole, ApiError, handleApiError } from "@/lib/api-helpers";
 import { consumeBatchesFefo, getExpiredQuantity } from "@/lib/stock-batches";
+import { requireOpenCashSession } from "@/lib/open-cash-session";
 
 type SaleItemInput = { productId: string; quantity: number; sellUnitId?: string };
 
@@ -29,6 +30,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
       if (existingSale.cancelledAt) {
         throw new ApiError(400, "Impossible d'ajouter des produits à une vente annulée");
       }
+      await requireOpenCashSession(tx, existingSale.locationId);
 
       let addedAmount = new Prisma.Decimal(0);
       const saleItemsData: {

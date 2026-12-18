@@ -8,6 +8,7 @@ export const guideTasks: GuideTask[] = [
     id: "vente",
     title: "Faire une vente (point de vente)",
     content: [
+      "La caisse de l'emplacement doit être ouverte (voir « Ouvrir et clôturer la caisse »). Sinon, un bandeau « Ouvrir la caisse » s'affiche et la vente est bloquée.",
       "Allez dans « Point de vente », choisissez l'emplacement puis ajoutez les produits au panier (cherchez par nom, l'unité de vente — pièce, boîte… — est indiquée entre parenthèses).",
       "Choisissez le client. S'il n'existe pas encore, cliquez sur « + Nouveau client » sans quitter la vente.",
       "Choisissez comment le client paie : Payé intégralement, Paiement partiel (le reste reste dû), ou à crédit s'il n'a pas de quoi payer maintenant.",
@@ -77,6 +78,7 @@ export const guideTasks: GuideTask[] = [
     title: "Ouvrir et clôturer la caisse (fond de caisse)",
     content: [
       "Dans « Caisse », choisissez l'emplacement puis déclarez le fond de caisse (montant de départ) en début de service.",
+      "La caisse ouverte est obligatoire : sans elle, il est impossible de vendre, d'ajouter des produits à une vente ou d'encaisser un reste dû à cet emplacement. Ainsi, tout l'argent encaissé est compté à la clôture.",
       "En fin de service, comptez l'argent réellement présent et saisissez-le dans « Montant compté à la clôture ». L'application calcule automatiquement le montant théorique (fond de départ + ventes en espèces − dépenses en espèces) et l'écart.",
       "Seuls les paiements et dépenses en espèces comptent dans ce calcul — un paiement ou une dépense par Mvola, carte, etc. n'affecte pas la caisse (affiché à titre informatif uniquement).",
     ],

@@ -377,10 +377,10 @@ export function SalesHistoryPage() {
             <ul className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
               {selected.items.map((item) => (
                 <li key={item.id} className="flex items-center justify-between py-2">
-                  <span>
+                  <span className="text-slate-700 dark:text-slate-300">
                     {item.product.name} × {item.quantity} {item.unitLabel}
                   </span>
-                  <span className="font-medium">{formatAmount(item.subtotal)} Ar</span>
+                  <span className="font-medium text-slate-900 dark:text-slate-100">{formatAmount(item.subtotal)} Ar</span>
                 </li>
               ))}
             </ul>

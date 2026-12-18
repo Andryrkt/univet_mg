@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireRole, ApiError, handleApiError } from "@/lib/api-helpers";
+import { requireOpenCashSession } from "@/lib/open-cash-session";
 
 export async function POST(request: Request, { params }: { params: { id: string } }) {
   try {
@@ -30,6 +31,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
       if (existing.cancelledAt) {
         throw new ApiError(400, "Cette vente est annulée");
       }
+      await requireOpenCashSession(tx, existing.locationId);
       const remaining = existing.totalAmount.sub(existing.amountPaid);
       if (amount.greaterThan(remaining)) {
         throw new ApiError(400, `Le montant dépasse le solde restant dû (${remaining.toString()})`);
