@@ -94,7 +94,7 @@ export function StockMovementsPage() {
               </tr>
             ) : (
               movements.map((m) => (
-                <tr key={m.id}>
+                <tr key={m.id} className="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50">
                   <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{new Date(m.createdAt).toLocaleString()}</td>
                   <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{m.product.name}</td>
                   <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{m.location.name}</td>

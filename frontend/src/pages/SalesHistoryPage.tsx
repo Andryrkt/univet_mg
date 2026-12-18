@@ -306,7 +306,7 @@ export function SalesHistoryPage() {
                     setSelected(s);
                     resetSaleForms();
                   }}
-                  className={`cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800 ${s.cancelledAt ? "opacity-50" : ""}`}
+                  className={`cursor-pointer transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50 ${s.cancelledAt ? "opacity-50" : ""}`}
                 >
                   <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{new Date(s.createdAt).toLocaleString()}</td>
                   <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{s.client.name}</td>

@@ -38,7 +38,7 @@ const sections: Section[] = [
     id: "stock",
     title: "Gérer le stock d'un produit",
     content: [
-      "Dans « Produits », le bouton « Ajuster stock » permet de corriger une quantité (positive pour ajouter, négative pour retirer), avec un motif optionnel.",
+      "Dans « Produits », l'icône « Ajuster le stock » (plus/moins) de chaque ligne permet de corriger une quantité (positive pour ajouter, négative pour retirer), avec un motif optionnel.",
       "Si vous ajoutez du stock, vous pouvez indiquer une date de péremption : elle sera suivie automatiquement (voir « Suivi des lots et péremptions » ci-dessous).",
       "Le seuil d'alerte stock (dans la fiche produit) déclenche une alerte sur le tableau de bord quand le stock passe en dessous.",
     ],

@@ -4,6 +4,8 @@ import type { Paginated, User, UserSession } from "../lib/types";
 import { HelpTooltip } from "../components/ui/HelpTooltip";
 import { Pagination } from "../components/ui/Pagination";
 import { Select } from "../components/ui/Select";
+import { IconButton } from "../components/ui/IconButton";
+import { LogOutIcon } from "../components/ui/icons";
 
 const REFRESH_MS = 30_000;
 
@@ -129,13 +131,11 @@ export function ConnectionsPage() {
     if (session.endedAt) return null;
     if (session.current) return <span className="text-xs text-slate-400 dark:text-slate-500">Vous</span>;
     return (
-      <button
-        onClick={() => revoke(session)}
-        disabled={revoking === session.id}
-        className="whitespace-nowrap text-sm text-red-600 hover:text-red-800 disabled:opacity-50 dark:text-red-400 dark:hover:text-red-300"
-      >
-        {revoking === session.id ? "Déconnexion…" : "Déconnecter"}
-      </button>
+      <div className="flex items-center justify-end">
+        <IconButton label="Forcer la déconnexion" variant="danger" disabled={revoking === session.id} onClick={() => revoke(session)}>
+          <LogOutIcon />
+        </IconButton>
+      </div>
     );
   }
 
@@ -160,7 +160,7 @@ export function ConnectionsPage() {
       <div className="flex items-center gap-1.5">
         <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100">Connexions</h1>
         <HelpTooltip
-          text={`Suivi des utilisateurs connectés. Un utilisateur est « en ligne » s'il a utilisé l'application (ou l'a gardée ouverte à l'écran) dans les ${windowMinutes} dernières minutes. La page se met à jour toutes les 30 secondes. « Déconnecter » ferme la session : l'utilisateur revient à l'écran de connexion dans la minute (ou à sa prochaine action).`}
+          text={`Suivi des utilisateurs connectés. Un utilisateur est « en ligne » s'il a utilisé l'application (ou l'a gardée ouverte à l'écran) dans les ${windowMinutes} dernières minutes. La page se met à jour toutes les 30 secondes. l'icône de déconnexion ferme la session : l'utilisateur revient à l'écran de connexion dans la minute (ou à sa prochaine action).`}
         />
       </div>
 
@@ -198,7 +198,7 @@ export function ConnectionsPage() {
                 </tr>
               )}
               {online.sessions.map((s) => (
-                <tr key={s.id}>
+                <tr key={s.id} className="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50">
                   <td className={td}>
                     <p className="font-medium">{s.user.name}</p>
                     <p className="text-xs text-slate-400 dark:text-slate-500">{s.user.email}</p>
@@ -265,7 +265,7 @@ export function ConnectionsPage() {
               {history.items.map((s) => {
                 const status = sessionStatus(s, now, windowMinutes);
                 return (
-                  <tr key={s.id}>
+                  <tr key={s.id} className="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50">
                     <td className={td}>{s.user.name}</td>
                     <td className={td}>{formatDateTime(s.createdAt)}</td>
                     <td className={td}>{formatDateTime(s.lastSeenAt)}</td>

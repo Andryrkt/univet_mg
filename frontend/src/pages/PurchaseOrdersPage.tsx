@@ -181,7 +181,7 @@ export function PurchaseOrdersPage() {
               </tr>
             ) : (
               orders.map((o) => (
-                <tr key={o.id}>
+                <tr key={o.id} className="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50">
                   <td className="px-4 py-2">
                     <Link to={`/commandes/${o.id}`} className="font-medium text-slate-900 dark:text-slate-100 hover:underline">
                       {o.supplier.name}

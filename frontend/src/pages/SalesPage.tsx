@@ -7,7 +7,8 @@ import { Input } from "../components/ui/Input";
 import { AmountInput } from "../components/ui/AmountInput";
 import { Select } from "../components/ui/Select";
 import { Modal } from "../components/ui/Modal";
-import { PlusIcon } from "../components/ui/icons";
+import { PlusIcon, XIcon } from "../components/ui/icons";
+import { IconButton } from "../components/ui/IconButton";
 import { HelpTooltip } from "../components/ui/HelpTooltip";
 import { formatAmount } from "../lib/format";
 
@@ -260,7 +261,7 @@ export function SalesPage() {
                   const option = options.find((o) => o.key === line.key);
                   if (!option) return null;
                   return (
-                    <tr key={line.key}>
+                    <tr key={line.key} className="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50">
                       <td className="px-4 py-2 text-slate-700 dark:text-slate-300">
                         {option.productName} <span className="text-xs text-slate-400 dark:text-slate-500">({option.unitLabel})</span>
                       </td>
@@ -278,10 +279,12 @@ export function SalesPage() {
                       <td className="px-4 py-2 text-right text-slate-700 dark:text-slate-300">
                         {formatAmount(option.unitPrice * line.quantity)}
                       </td>
-                      <td className="px-4 py-2 text-right">
-                        <button onClick={() => removeLine(line.key)} className="text-sm text-red-500 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300">
-                          ✕
-                        </button>
+                      <td className="px-4 py-2">
+                        <div className="flex items-center justify-end">
+                          <IconButton label="Retirer du panier" variant="danger" onClick={() => removeLine(line.key)}>
+                            <XIcon />
+                          </IconButton>
+                        </div>
                       </td>
                     </tr>
                   );

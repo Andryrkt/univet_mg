@@ -7,7 +7,8 @@ import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 import { Select } from "../components/ui/Select";
 import { Modal } from "../components/ui/Modal";
-import { PlusIcon } from "../components/ui/icons";
+import { PlusIcon, PencilIcon, TrashIcon } from "../components/ui/icons";
+import { IconButton } from "../components/ui/IconButton";
 import { SearchInput } from "../components/ui/SearchInput";
 
 const emptyForm = { name: "", code: "", description: "", parentId: "" };
@@ -151,7 +152,7 @@ export function CategoriesPage() {
               </tr>
             ) : (
               visibleTree.map((c) => (
-                <tr key={c.id}>
+                <tr key={c.id} className="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50">
                   <td className="py-2 pr-4 text-slate-700 dark:text-slate-300" style={{ paddingLeft: `${1 + c.depth * 1.5}rem` }}>
                     {c.depth > 0 && <span className="text-slate-300 dark:text-slate-600">└ </span>}
                     {c.name}
@@ -163,16 +164,18 @@ export function CategoriesPage() {
                   </td>
                   <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{c.description ?? ""}</td>
                   {canWrite && (
-                    <td className="space-x-2 whitespace-nowrap px-4 py-2 text-right">
-                      <button onClick={() => openCreate(c.id)} className="text-sm text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100">
-                        + Sous-catégorie
-                      </button>
-                      <button onClick={() => openEdit(c)} className="text-sm text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100">
-                        Modifier
-                      </button>
-                      <button onClick={() => handleDelete(c)} className="text-sm text-red-500 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300">
-                        Supprimer
-                      </button>
+                    <td className="px-4 py-2">
+                      <div className="flex items-center justify-end gap-0.5">
+                        <IconButton label="Ajouter une sous-catégorie" onClick={() => openCreate(c.id)}>
+                          <PlusIcon />
+                        </IconButton>
+                        <IconButton label="Modifier" onClick={() => openEdit(c)}>
+                          <PencilIcon />
+                        </IconButton>
+                        <IconButton label="Supprimer" variant="danger" onClick={() => handleDelete(c)}>
+                          <TrashIcon />
+                        </IconButton>
+                      </div>
                     </td>
                   )}
                 </tr>

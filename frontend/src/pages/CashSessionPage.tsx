@@ -238,7 +238,7 @@ export function CashSessionPage() {
                 {history.map((s) => {
                   const diff = Number(s.difference ?? 0);
                   return (
-                    <tr key={s.id}>
+                    <tr key={s.id} className="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50">
                       <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{new Date(s.openedAt).toLocaleString()}</td>
                       <td className="px-4 py-2 text-slate-700 dark:text-slate-300">
                         {s.closedAt && new Date(s.closedAt).toLocaleString()}

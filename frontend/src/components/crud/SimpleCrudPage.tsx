@@ -4,7 +4,8 @@ import { Button } from "../ui/Button";
 import { Input } from "../ui/Input";
 import { Modal } from "../ui/Modal";
 import { HelpTooltip } from "../ui/HelpTooltip";
-import { PlusIcon } from "../ui/icons";
+import { PlusIcon, PencilIcon, TrashIcon } from "../ui/icons";
+import { IconButton } from "../ui/IconButton";
 import { SearchInput } from "../ui/SearchInput";
 
 export type CrudField<T> = {
@@ -160,20 +161,22 @@ export function SimpleCrudPage<T extends { id: string }>({
               </tr>
             ) : (
               filteredItems.map((item) => (
-                <tr key={item.id}>
+                <tr key={item.id} className="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50">
                   {columns.map((c) => (
                     <td key={c.key} className="px-4 py-2 text-slate-700 dark:text-slate-300">
                       {c.render ? c.render(item) : String((item as Record<string, unknown>)[c.key] ?? "")}
                     </td>
                   ))}
                   {canWrite && (
-                    <td className="space-x-2 px-4 py-2 text-right">
-                      <button onClick={() => openEdit(item)} className="text-sm text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100">
-                        Modifier
-                      </button>
-                      <button onClick={() => handleDelete(item)} className="text-sm text-red-500 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300">
-                        Supprimer
-                      </button>
+                    <td className="px-4 py-2">
+                      <div className="flex items-center justify-end gap-0.5">
+                        <IconButton label="Modifier" onClick={() => openEdit(item)}>
+                          <PencilIcon />
+                        </IconButton>
+                        <IconButton label="Supprimer" variant="danger" onClick={() => handleDelete(item)}>
+                          <TrashIcon />
+                        </IconButton>
+                      </div>
                     </td>
                   )}
                 </tr>
