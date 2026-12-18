@@ -6,11 +6,14 @@ type PaginationProps = {
 };
 
 export function Pagination({ page, totalPages, total, onChange }: PaginationProps) {
-  if (totalPages <= 1) return null;
+  // Toujours affichée (même sur une seule page) pour indiquer le nombre de résultats ; masquée seulement si la liste est vide
+  if (total === 0) return null;
 
   return (
     <div className="flex items-center justify-between text-sm text-slate-600 dark:text-slate-400">
-      <span>{total} résultat(s)</span>
+      <span>
+        {total} résultat{total > 1 ? "s" : ""}
+      </span>
       <div className="flex items-center gap-2">
         <button
           type="button"
