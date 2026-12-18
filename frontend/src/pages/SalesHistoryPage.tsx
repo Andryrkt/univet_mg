@@ -504,7 +504,8 @@ export function SalesHistoryPage() {
                   <option value="">Sélectionner…</option>
                   {addOptions.map((o) => (
                     <option key={o.key} value={o.key} disabled={o.maxQuantity <= 0}>
-                      {o.productName} — {formatAmount(o.unitPrice)} Ar ({o.unitLabel}, stock: {o.maxQuantity})
+                      {o.productName} — {formatAmount(o.unitPrice)} Ar ({o.unitLabel}, stock: {o.maxQuantity}
+                      {o.expiredQuantity > 0 ? `, ${o.expiredQuantity} périmé non vendable` : ""})
                     </option>
                   ))}
                 </Select>

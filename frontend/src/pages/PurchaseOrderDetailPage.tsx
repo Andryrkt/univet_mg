@@ -56,6 +56,15 @@ export function PurchaseOrderDetailPage() {
 
   async function handleReceive() {
     if (!order) return;
+    const missingExpiry = order.items.filter(
+      (item) => item.product.expiryRequired && Number(receiveNow[item.id] ?? 0) > 0 && !receiveExpiry[item.id]
+    );
+    if (missingExpiry.length > 0) {
+      setError(
+        `Date de péremption obligatoire pour : ${missingExpiry.map((item) => item.product.name).join(", ")}`
+      );
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -171,7 +180,7 @@ export function PurchaseOrderDetailPage() {
                 <th className="px-4 py-2 text-left font-medium text-slate-600 dark:text-slate-400">
                   <span className="inline-flex items-center gap-1.5">
                     Péremption
-                    <HelpTooltip text="Optionnel. Si renseignée, cette quantité forme un lot suivi séparément, visible dans le suivi des péremptions du tableau de bord." />
+                    <HelpTooltip text="Optionnelle, sauf pour les produits marqués « Date de péremption obligatoire » (mention « obligatoire » sous le champ). Si renseignée, cette quantité forme un lot suivi séparément, visible dans le suivi des péremptions du tableau de bord." />
                   </span>
                 </th>
               )}
@@ -206,12 +215,18 @@ export function PurchaseOrderDetailPage() {
                   {canReceive && (
                     <td className="px-4 py-2">
                       {remaining > 0 ? (
-                        <Input
-                          type="date"
-                          className="w-40"
-                          value={receiveExpiry[item.id] ?? ""}
-                          onChange={(e) => setReceiveExpiry((prev) => ({ ...prev, [item.id]: e.target.value }))}
-                        />
+                        <>
+                          <Input
+                            type="date"
+                            className="w-40"
+                            required={item.product.expiryRequired}
+                            value={receiveExpiry[item.id] ?? ""}
+                            onChange={(e) => setReceiveExpiry((prev) => ({ ...prev, [item.id]: e.target.value }))}
+                          />
+                          {item.product.expiryRequired && (
+                            <span className="mt-0.5 block text-xs text-amber-600 dark:text-amber-400">obligatoire</span>
+                          )}
+                        </>
                       ) : (
                         <span className="text-slate-400 dark:text-slate-500">—</span>
                       )}

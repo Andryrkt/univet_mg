@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireRole, ApiError, handleApiError } from "@/lib/api-helpers";
-import { addToBatch } from "@/lib/stock-batches";
+import { addToBatch, parseExpiryDate } from "@/lib/stock-batches";
 
 type ReceiveLine = { purchaseOrderItemId: string; quantityReceivedNow: number; expiryDate?: string };
 
@@ -31,6 +31,11 @@ export async function POST(request: Request, { params }: { params: { id: string 
         if (delta === 0) continue;
         if (delta < 0) throw new ApiError(400, "La quantité reçue ne peut pas être négative");
 
+        const expiryDate = parseExpiryDate(expiryDates.get(item.id));
+        if (item.product.expiryRequired && !expiryDate) {
+          throw new ApiError(400, `La date de péremption est obligatoire pour "${item.product.name}"`);
+        }
+
         const remaining = item.quantityOrdered - item.quantityReceived;
         if (delta > remaining) {
           throw new ApiError(
@@ -50,11 +55,10 @@ export async function POST(request: Request, { params }: { params: { id: string 
           update: { quantity: { increment: delta } },
         });
 
-        const expiryRaw = expiryDates.get(item.id);
         const productBatchId = await addToBatch(tx, {
           productId: item.productId,
           locationId: order.locationId,
-          expiryDate: expiryRaw ? new Date(expiryRaw) : null,
+          expiryDate,
           quantity: delta,
         });
 

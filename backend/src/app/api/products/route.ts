@@ -44,6 +44,7 @@ export async function POST(request: Request) {
         purchasePrice: body.purchasePrice,
         sellingPrice: body.sellingPrice,
         alertThreshold: body.alertThreshold ?? 0,
+        expiryRequired: body.expiryRequired === true,
       },
       include: {
         category: true,

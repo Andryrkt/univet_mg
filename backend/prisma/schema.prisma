@@ -179,6 +179,8 @@ model Product {
   purchasePrice  Decimal             @db.Decimal(10, 2)
   sellingPrice   Decimal             @db.Decimal(10, 2)
   alertThreshold Int                 @default(0)
+  // Médicaments, vaccins… : toute entrée en stock doit alors porter une date de péremption.
+  expiryRequired Boolean             @default(false)
   isActive       Boolean             @default(true)
   createdAt      DateTime            @default(now())
   updatedAt      DateTime            @updatedAt

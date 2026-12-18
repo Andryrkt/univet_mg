@@ -17,6 +17,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
         purchasePrice: body.purchasePrice,
         sellingPrice: body.sellingPrice,
         alertThreshold: body.alertThreshold,
+        expiryRequired: typeof body.expiryRequired === "boolean" ? body.expiryRequired : undefined,
         isActive: body.isActive,
       },
       include: {

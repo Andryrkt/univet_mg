@@ -5,6 +5,7 @@ import { SearchInput } from "../components/ui/SearchInput";
 import { Pagination } from "../components/ui/Pagination";
 import { HelpTooltip } from "../components/ui/HelpTooltip";
 import { TableContainer } from "../components/ui/TableContainer";
+import { formatExpiryDate } from "../lib/expiry";
 
 const PAGE_SIZE = 25;
 
@@ -99,7 +100,15 @@ export function StockMovementsPage() {
                   <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{new Date(m.createdAt).toLocaleString()}</td>
                   <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{m.product.name}</td>
                   <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{m.location.name}</td>
-                  <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{typeLabel[m.type]}</td>
+                  <td className="px-4 py-2 text-slate-700 dark:text-slate-300">
+                    {typeLabel[m.type]}
+                    {m.productBatch?.expiryDate && (
+                      <span className="block text-xs text-slate-400 dark:text-slate-500">
+                        Lot périmant le {formatExpiryDate(m.productBatch.expiryDate)}
+                      </span>
+                    )}
+                    {m.note && <span className="block text-xs text-slate-500 dark:text-slate-400">{m.note}</span>}
+                  </td>
                   <td className={`px-4 py-2 text-right font-medium ${m.quantity >= 0 ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
                     {m.quantity > 0 ? `+${m.quantity}` : m.quantity}
                   </td>

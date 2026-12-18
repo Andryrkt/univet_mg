@@ -44,6 +44,7 @@ export async function GET(request: Request) {
     const include = {
       product: true,
       location: true,
+      productBatch: { select: { id: true, expiryDate: true } },
       createdBy: { select: { id: true, name: true } },
     };
 

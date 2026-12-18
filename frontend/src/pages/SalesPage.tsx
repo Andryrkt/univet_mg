@@ -11,6 +11,7 @@ import { PlusIcon, XIcon } from "../components/ui/icons";
 import { IconButton } from "../components/ui/IconButton";
 import { HelpTooltip } from "../components/ui/HelpTooltip";
 import { formatAmount } from "../lib/format";
+import { expiredQuantity } from "../lib/expiry";
 
 const emptyClientForm = { name: "", phone: "", email: "", address: "" };
 
@@ -23,6 +24,8 @@ export type SellOption = {
   unitPrice: number;
   conversionFactor: number;
   maxQuantity: number;
+  // Stock périmé à cet emplacement (dans l'unité de l'option), exclu de maxQuantity.
+  expiredQuantity: number;
 };
 
 type CartLine = { key: string; quantity: number };
@@ -30,7 +33,9 @@ type CartLine = { key: string; quantity: number };
 export function buildSellOptions(products: Product[], locationId: string): SellOption[] {
   const options: SellOption[] = [];
   for (const p of products) {
-    const stockAtLocation = p.stocks.find((s) => s.locationId === locationId)?.quantity ?? 0;
+    // Les lots périmés restent en stock jusqu'à leur retrait mais ne sont pas vendables.
+    const expired = expiredQuantity(p, locationId);
+    const stockAtLocation = Math.max((p.stocks.find((s) => s.locationId === locationId)?.quantity ?? 0) - expired, 0);
     options.push({
       key: `${p.id}:base`,
       productId: p.id,
@@ -39,6 +44,7 @@ export function buildSellOptions(products: Product[], locationId: string): SellO
       unitPrice: Number(p.sellingPrice),
       conversionFactor: 1,
       maxQuantity: stockAtLocation,
+      expiredQuantity: expired,
     });
     for (const su of p.sellUnits) {
       options.push({
@@ -50,6 +56,7 @@ export function buildSellOptions(products: Product[], locationId: string): SellO
         unitPrice: Number(su.sellingPrice),
         conversionFactor: su.conversionFactor,
         maxQuantity: Math.floor(stockAtLocation / su.conversionFactor),
+        expiredQuantity: Math.floor(expired / su.conversionFactor),
       });
     }
   }
@@ -226,7 +233,7 @@ export function SalesPage() {
             label={
               <span className="inline-flex items-center gap-1.5">
                 Ajouter un produit
-                <HelpTooltip text="Le stock disponible à cet emplacement est indiqué entre parenthèses. Un produit sans stock apparaît grisé et ne peut pas être ajouté." />
+                <HelpTooltip text="Le stock vendable à cet emplacement est indiqué entre parenthèses. Les lots périmés ne sont pas comptés : ils ne peuvent pas être vendus. Un produit sans stock vendable apparaît grisé et ne peut pas être ajouté." />
               </span>
             }
             value=""
@@ -236,7 +243,8 @@ export function SalesPage() {
             <option value="">Ajouter un produit…</option>
             {options.map((o) => (
               <option key={o.key} value={o.key} disabled={o.maxQuantity <= 0}>
-                {o.productName} — {formatAmount(o.unitPrice)} Ar ({o.unitLabel}, stock: {o.maxQuantity})
+                {o.productName} — {formatAmount(o.unitPrice)} Ar ({o.unitLabel}, stock: {o.maxQuantity}
+                {o.expiredQuantity > 0 ? `, ${o.expiredQuantity} périmé non vendable` : ""})
               </option>
             ))}
           </Select>

@@ -106,6 +106,7 @@ export type Product = {
   purchasePrice?: string;
   sellingPrice: string;
   alertThreshold: number;
+  expiryRequired: boolean;
   isActive: boolean;
   sellUnits: ProductSellUnit[];
   stocks: ProductStock[];
@@ -248,6 +249,7 @@ export type StockMovement = {
   type: "PURCHASE_RECEPTION" | "SALE" | "ADJUSTMENT" | "TRANSFER_OUT" | "TRANSFER_IN" | "SALE_CANCELLATION";
   quantity: number;
   note: string | null;
+  productBatch: { id: string; expiryDate: string | null } | null;
   createdBy: { id: string; name: string };
   createdAt: string;
 };
@@ -262,6 +264,7 @@ export type StockTransfer = {
   toLocation: Location;
   quantity: number;
   note: string | null;
+  productBatch: { id: string; expiryDate: string | null } | null;
   createdBy: { id: string; name: string };
   createdAt: string;
 };
