@@ -77,7 +77,7 @@ export const guides: Guide[] = [
       {
         target: "header-user",
         title: "Votre profil",
-        text: "Votre nom et votre rôle sont affichés ici, avec le bouton pour vous déconnecter.",
+        text: "Votre nom et votre rôle sont affichés ici, avec le bouton pour vous déconnecter. Par sécurité, vous êtes déconnecté automatiquement après 15 minutes sans activité (un avertissement s'affiche une minute avant).",
       },
       {
         target: "change-password",
@@ -470,7 +470,7 @@ export const guides: Guide[] = [
       {
         target: "connections-history",
         title: "Historique",
-        text: "Toutes les connexions, filtrables par utilisateur : heure, durée, appareil, et qui a fermé la session.",
+        text: "Toutes les connexions, filtrables par utilisateur : heure, durée, appareil, et comment la session s'est terminée (déconnexion, inactivité de 15 minutes, ou fermée par un admin).",
       },
     ],
   },

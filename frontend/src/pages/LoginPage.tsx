@@ -9,7 +9,7 @@ import { PasswordInput } from "../components/ui/PasswordInput";
 import { ThemeToggle } from "../components/ui/ThemeToggle";
 
 export function LoginPage() {
-  const { login, sessionEnded } = useAuth();
+  const { login, sessionEndReason, idleTimeoutMinutes } = useAuth();
   const { settings } = useSettings();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
@@ -43,9 +43,11 @@ export function LoginPage() {
           <p className="text-sm text-slate-500 dark:text-slate-400">Connexion à l'espace de gestion</p>
         </div>
 
-        {sessionEnded && !error && (
+        {sessionEndReason && !error && (
           <p className="rounded-lg bg-amber-50 dark:bg-amber-500/10 px-3 py-2 text-sm text-amber-800 dark:text-amber-300">
-            Votre session a été fermée. Veuillez vous reconnecter.
+            {sessionEndReason === "idle"
+              ? `Vous avez été déconnecté après ${idleTimeoutMinutes} minutes sans activité. Veuillez vous reconnecter.`
+              : "Votre session a été fermée. Veuillez vous reconnecter."}
           </p>
         )}
         {error && <p className="rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{error}</p>}

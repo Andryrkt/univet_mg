@@ -11,6 +11,8 @@ export type User = {
   createdAt?: string;
   onboardingCompletedAt?: string | null;
   seenGuides?: string[];
+  // Renvoyé par la connexion et /auth/me : délai de déconnexion automatique
+  idleTimeoutMinutes?: number;
 };
 
 export type UserSession = {
@@ -22,6 +24,8 @@ export type UserSession = {
   createdAt: string;
   lastSeenAt: string;
   endedAt: string | null;
+  // "IDLE" : fermée automatiquement après inactivité
+  endReason?: string | null;
   // Admin ayant fermé la session (déconnexion forcée / compte désactivé) ; null si l'utilisateur s'est déconnecté lui-même
   endedBy?: { id: string; name: string } | null;
   // Session de l'admin qui consulte la page

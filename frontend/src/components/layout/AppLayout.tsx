@@ -7,6 +7,7 @@ import { TourOverlay } from "../onboarding/TourOverlay";
 import { ThemeToggle } from "../ui/ThemeToggle";
 import { ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, BookOpenIcon, KeyIcon } from "../ui/icons";
 import { ChangePasswordModal } from "../account/ChangePasswordModal";
+import { IdleLogout } from "../account/IdleLogout";
 import { navGroups } from "../../lib/navigation";
 
 const SIDEBAR_STORAGE_KEY = "univet-sidebar-collapsed";
@@ -173,6 +174,7 @@ export function AppLayout() {
       </div>
       {tourActive && <TourOverlay />}
       <ChangePasswordModal open={passwordOpen} onClose={() => setPasswordOpen(false)} />
+      <IdleLogout />
     </div>
   );
 }

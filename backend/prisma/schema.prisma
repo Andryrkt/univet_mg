@@ -75,7 +75,12 @@ model UserSession {
   userAgent  String?
   createdAt  DateTime  @default(now())
   lastSeenAt DateTime  @default(now())
+  // Dernière action de l'utilisateur (souris, clavier…), transmise par le frontend.
+  // Différente de lastSeenAt (onglet ouvert) : sert à la déconnexion après inactivité.
+  lastActivityAt DateTime @default(now())
   endedAt    DateTime?
+  // Pourquoi la session s'est fermée sans action d'un admin : "IDLE" = inactivité
+  endReason  String?
   // Renseigné quand un admin a fermé la session (déconnexion forcée ou compte désactivé)
   endedById  String?
   endedBy    User?     @relation("UserSessionEndedBy", fields: [endedById], references: [id], onDelete: SetNull)
