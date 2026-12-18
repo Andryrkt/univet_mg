@@ -1,6 +1,7 @@
 import { SignJWT, jwtVerify } from "jose";
 import bcrypt from "bcryptjs";
 import type { Role } from "@prisma/client";
+import { validateUserSession } from "@/lib/user-sessions";
 
 const SESSION_COOKIE = "session";
 const secret = new TextEncoder().encode(process.env.JWT_SECRET ?? "dev-secret-change-me");
@@ -10,6 +11,8 @@ export type AuthPayload = {
   email: string;
   role: Role;
   name: string;
+  // Identifiant de la ligne UserSession
+  sid: string;
 };
 
 export async function hashPassword(password: string) {
@@ -61,7 +64,12 @@ export async function getAuthUser(request: Request): Promise<AuthPayload | null>
     ?.slice(SESSION_COOKIE.length + 1);
 
   if (!token) return null;
-  return verifySession(token);
+  const payload = await verifySession(token);
+  // Les jetons émis avant le suivi des connexions n'ont pas de session : ils ne
+  // pourraient pas être révoqués, ils sont donc refusés (une reconnexion suffit).
+  if (!payload?.sid) return null;
+  if (!(await validateUserSession(payload.sid))) return null;
+  return payload;
 }
 
 export function hasRole(user: AuthPayload, roles: Role[]) {

@@ -19,6 +19,7 @@ import { SalesPage } from "./pages/SalesPage";
 import { SalesHistoryPage } from "./pages/SalesHistoryPage";
 import { StockMovementsPage } from "./pages/StockMovementsPage";
 import { UsersPage } from "./pages/UsersPage";
+import { ConnectionsPage } from "./pages/ConnectionsPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { LocationsPage } from "./pages/LocationsPage";
 import { StockTransfersPage } from "./pages/StockTransfersPage";
@@ -155,6 +156,14 @@ function App() {
           element={
             <ProtectedRoute roles={["ADMIN"]}>
               <UsersPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/connexions"
+          element={
+            <ProtectedRoute roles={["ADMIN"]}>
+              <ConnectionsPage />
             </ProtectedRoute>
           }
         />

@@ -26,6 +26,7 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   ChevronDownIcon,
+  ActivityIcon,
 } from "../ui/icons";
 import type { Role } from "../../lib/types";
 
@@ -96,6 +97,7 @@ const navGroups: NavGroup[] = [
     label: "Administration",
     items: [
       { to: "/utilisateurs", label: "Utilisateurs", icon: UserCogIcon, roles: ["ADMIN"] },
+      { to: "/connexions", label: "Connexions", icon: ActivityIcon, roles: ["ADMIN"] },
       { to: "/parametres", label: "Paramètres", icon: SettingsIcon, roles: ["ADMIN"] },
     ],
   },
