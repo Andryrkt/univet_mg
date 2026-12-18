@@ -51,6 +51,11 @@ async function receivePurchaseOrder(
       create: { productId: line.productId, locationId, quantity: line.quantity },
       update: { quantity: { increment: line.quantity } },
     });
+    // Tout stock doit appartenir à un lot (suivi FEFO des péremptions) : lot
+    // « sans date de péremption », à corriger depuis « Ajuster le stock ».
+    const batch = await prisma.productBatch.create({
+      data: { productId: line.productId, locationId, expiryDate: null, quantityRemaining: line.quantity },
+    });
     await prisma.stockMovement.create({
       data: {
         productId: line.productId,
@@ -59,6 +64,7 @@ async function receivePurchaseOrder(
         quantity: line.quantity,
         referenceType: "PurchaseOrder",
         referenceId: order.id,
+        productBatchId: batch.id,
         createdById: adminId,
       },
     });
@@ -219,6 +225,13 @@ async function seedSampleData(adminId: string) {
       where: { productId_locationId: { productId: line.product.id, locationId: location.id } },
       data: { quantity: { decrement: line.quantity } },
     });
+    const batch = await prisma.productBatch.findFirstOrThrow({
+      where: { productId: line.product.id, locationId: location.id, quantityRemaining: { gte: line.quantity } },
+    });
+    await prisma.productBatch.update({
+      where: { id: batch.id },
+      data: { quantityRemaining: { decrement: line.quantity } },
+    });
     await prisma.stockMovement.create({
       data: {
         productId: line.product.id,
@@ -227,6 +240,7 @@ async function seedSampleData(adminId: string) {
         quantity: -line.quantity,
         referenceType: "Sale",
         referenceId: sale.id,
+        productBatchId: batch.id,
         createdById: adminId,
       },
     });
