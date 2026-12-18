@@ -7,6 +7,7 @@ import { Select } from "../components/ui/Select";
 import { HelpTooltip } from "../components/ui/HelpTooltip";
 import { SearchInput } from "../components/ui/SearchInput";
 import { Pagination } from "../components/ui/Pagination";
+import { TableContainer } from "../components/ui/TableContainer";
 
 const emptyForm = { productId: "", fromLocationId: "", toLocationId: "", quantity: "", note: "" };
 const PAGE_SIZE = 25;
@@ -180,7 +181,7 @@ export function StockTransfersPage() {
 
       <SearchInput value={search} onChange={setSearch} placeholder="Rechercher par produit, emplacement…" className="max-w-sm" />
 
-      <div data-tour="table" className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+      <TableContainer scrollKey={page}>
         <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-sm">
           <thead className="bg-slate-50 dark:bg-slate-950">
             <tr>
@@ -213,7 +214,7 @@ export function StockTransfersPage() {
             )}
           </tbody>
         </table>
-      </div>
+      </TableContainer>
 
       <Pagination page={page} totalPages={totalPages} total={total} onChange={setPage} />
     </div>

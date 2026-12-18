@@ -7,6 +7,9 @@ import { Input } from "../components/ui/Input";
 import { Modal } from "../components/ui/Modal";
 import { PlusIcon } from "../components/ui/icons";
 import { SearchInput } from "../components/ui/SearchInput";
+import { useClientPagination } from "../hooks/useClientPagination";
+import { TableContainer } from "../components/ui/TableContainer";
+import { Pagination } from "../components/ui/Pagination";
 
 const emptyForm = { name: "", phone: "", email: "", address: "" };
 
@@ -49,14 +52,16 @@ export function ClientsPage() {
     }
   }
 
-  if (loading) return <p className="text-slate-400 dark:text-slate-500">Chargement…</p>;
-
   const filteredClients = search
     ? clients.filter((c) => {
         const q = search.toLowerCase();
         return c.name.toLowerCase().includes(q) || c.phone.toLowerCase().includes(q) || (c.email ?? "").toLowerCase().includes(q);
       })
     : clients;
+
+  const { page, setPage, total, totalPages, pageItems: pagedClients } = useClientPagination(filteredClients, search);
+
+  if (loading) return <p className="text-slate-400 dark:text-slate-500">Chargement…</p>;
 
   return (
     <div className="space-y-4">
@@ -72,7 +77,7 @@ export function ClientsPage() {
 
       {error && <p className="rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
 
-      <div data-tour="table" className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+      <TableContainer scrollKey={page}>
         <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-sm">
           <thead className="bg-slate-50 dark:bg-slate-950">
             <tr>
@@ -90,7 +95,7 @@ export function ClientsPage() {
                 </td>
               </tr>
             ) : (
-              filteredClients.map((c) => (
+              pagedClients.map((c) => (
                 <tr key={c.id} className="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50">
                   <td className="px-4 py-2">
                     <Link to={`/clients/${c.id}`} className="font-medium text-slate-900 dark:text-slate-100 hover:underline">
@@ -105,7 +110,8 @@ export function ClientsPage() {
             )}
           </tbody>
         </table>
-      </div>
+      </TableContainer>
+      <Pagination page={page} totalPages={totalPages} total={total} onChange={setPage} />
 
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Nouveau client">
         <form onSubmit={handleSubmit} className="space-y-3">

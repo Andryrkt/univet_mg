@@ -10,6 +10,9 @@ import { HelpTooltip } from "../components/ui/HelpTooltip";
 import { PlusIcon, BanIcon, RotateCcwIcon } from "../components/ui/icons";
 import { IconButton } from "../components/ui/IconButton";
 import { SearchInput } from "../components/ui/SearchInput";
+import { useClientPagination } from "../hooks/useClientPagination";
+import { TableContainer } from "../components/ui/TableContainer";
+import { Pagination } from "../components/ui/Pagination";
 
 const emptyForm = { email: "", password: "", name: "", role: "SELLER" };
 
@@ -62,14 +65,16 @@ export function UsersPage() {
     }
   }
 
-  if (loading) return <p className="text-slate-400 dark:text-slate-500">Chargement…</p>;
-
   const filteredUsers = search
     ? users.filter((u) => {
         const q = search.toLowerCase();
         return u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q) || u.role.toLowerCase().includes(q);
       })
     : users;
+
+  const { page, setPage, total, totalPages, pageItems: pagedUsers } = useClientPagination(filteredUsers, search);
+
+  if (loading) return <p className="text-slate-400 dark:text-slate-500">Chargement…</p>;
 
   return (
     <div className="space-y-4">
@@ -88,7 +93,7 @@ export function UsersPage() {
 
       {error && <p className="rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
 
-      <div data-tour="table" className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+      <TableContainer scrollKey={page}>
         <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-sm">
           <thead className="bg-slate-50 dark:bg-slate-950">
             <tr>
@@ -117,7 +122,7 @@ export function UsersPage() {
                 </td>
               </tr>
             )}
-            {filteredUsers.map((u) => (
+            {pagedUsers.map((u) => (
               <tr key={u.id} className={`transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50 ${!u.isActive ? "opacity-40" : ""}`}>
                 <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{u.name}</td>
                 <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{u.email}</td>
@@ -140,7 +145,8 @@ export function UsersPage() {
             ))}
           </tbody>
         </table>
-      </div>
+      </TableContainer>
+      <Pagination page={page} totalPages={totalPages} total={total} onChange={setPage} />
 
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Nouvel utilisateur">
         <form onSubmit={handleSubmit} className="space-y-3">

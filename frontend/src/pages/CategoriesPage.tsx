@@ -10,6 +10,9 @@ import { Modal } from "../components/ui/Modal";
 import { PlusIcon, PencilIcon, TrashIcon } from "../components/ui/icons";
 import { IconButton } from "../components/ui/IconButton";
 import { SearchInput } from "../components/ui/SearchInput";
+import { useClientPagination } from "../hooks/useClientPagination";
+import { TableContainer } from "../components/ui/TableContainer";
+import { Pagination } from "../components/ui/Pagination";
 
 const emptyForm = { name: "", code: "", description: "", parentId: "" };
 
@@ -93,8 +96,6 @@ export function CategoriesPage() {
     }
   }
 
-  if (loading) return <p className="text-slate-400 dark:text-slate-500">Chargement…</p>;
-
   const tree = buildCategoryTree(categories);
   const excludedIds = editing ? new Set([editing.id, ...collectCategoryDescendantIds(categories, editing.id)]) : new Set<string>();
   const parentOptions = tree.filter((c) => !excludedIds.has(c.id));
@@ -117,6 +118,10 @@ export function CategoriesPage() {
     visibleTree = tree.filter((c) => visibleIds.has(c.id));
   }
 
+  const { page, setPage, total, totalPages, pageItems: pagedTree } = useClientPagination(visibleTree, search);
+
+  if (loading) return <p className="text-slate-400 dark:text-slate-500">Chargement…</p>;
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -133,7 +138,7 @@ export function CategoriesPage() {
 
       {error && <p className="rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
 
-      <div data-tour="table" className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+      <TableContainer scrollKey={page}>
         <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-sm">
           <thead className="bg-slate-50 dark:bg-slate-950">
             <tr>
@@ -151,7 +156,7 @@ export function CategoriesPage() {
                 </td>
               </tr>
             ) : (
-              visibleTree.map((c) => (
+              pagedTree.map((c) => (
                 <tr key={c.id} className="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50">
                   <td className="py-2 pr-4 text-slate-700 dark:text-slate-300" style={{ paddingLeft: `${1 + c.depth * 1.5}rem` }}>
                     {c.depth > 0 && <span className="text-slate-300 dark:text-slate-600">└ </span>}
@@ -183,7 +188,8 @@ export function CategoriesPage() {
             )}
           </tbody>
         </table>
-      </div>
+      </TableContainer>
+      <Pagination page={page} totalPages={totalPages} total={total} onChange={setPage} />
 
       <Modal
         open={modalOpen}

@@ -8,6 +8,7 @@ import { Select } from "../components/ui/Select";
 import { Pagination } from "../components/ui/Pagination";
 import { HelpTooltip } from "../components/ui/HelpTooltip";
 import { formatAmount } from "../lib/format";
+import { TableContainer } from "../components/ui/TableContainer";
 
 const PAGE_SIZE = 15;
 
@@ -222,7 +223,7 @@ export function CashSessionPage() {
 
       {locationId && history.length > 0 && (
         <>
-          <div data-tour="table" className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+          <TableContainer scrollKey={page}>
             <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-sm">
               <thead className="bg-slate-50 dark:bg-slate-950">
                 <tr>
@@ -271,7 +272,7 @@ export function CashSessionPage() {
                 })}
               </tbody>
             </table>
-          </div>
+          </TableContainer>
 
           <Pagination page={page} totalPages={totalPages} total={total} onChange={setPage} />
         </>
