@@ -13,6 +13,7 @@ import { SearchInput } from "../components/ui/SearchInput";
 import { HelpTooltip } from "../components/ui/HelpTooltip";
 import { useAuth } from "../context/AuthContext";
 import { buildSellOptions } from "./SalesPage";
+import { TableContainer } from "../components/ui/TableContainer";
 
 const PAGE_SIZE = 20;
 
@@ -276,7 +277,7 @@ export function SalesHistoryPage() {
 
       {error && <p className="rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
 
-      <div data-tour="table" className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+      <TableContainer scrollKey={page}>
         <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-sm">
           <thead className="bg-slate-50 dark:bg-slate-950">
             <tr>
@@ -333,7 +334,7 @@ export function SalesHistoryPage() {
             )}
           </tbody>
         </table>
-      </div>
+      </TableContainer>
 
       <Pagination page={page} totalPages={totalPages} total={total} onChange={setPage} />
 

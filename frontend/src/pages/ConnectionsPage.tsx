@@ -6,6 +6,7 @@ import { Pagination } from "../components/ui/Pagination";
 import { Select } from "../components/ui/Select";
 import { IconButton } from "../components/ui/IconButton";
 import { LogOutIcon } from "../components/ui/icons";
+import { TableContainer } from "../components/ui/TableContainer";
 
 const REFRESH_MS = 30_000;
 
@@ -239,7 +240,7 @@ export function ConnectionsPage() {
             </Select>
           </div>
         </div>
-        <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+        <TableContainer scrollKey={`${page}-${userId}`}>
           <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-sm">
             <thead className="bg-slate-50 dark:bg-slate-950">
               <tr>
@@ -282,7 +283,7 @@ export function ConnectionsPage() {
               })}
             </tbody>
           </table>
-        </div>
+        </TableContainer>
         <Pagination page={history.page} totalPages={history.totalPages} total={history.total} onChange={setPage} />
       </section>
     </div>

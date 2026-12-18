@@ -11,6 +11,7 @@ import { HelpTooltip } from "../components/ui/HelpTooltip";
 import { PlusIcon, ChevronRightIcon } from "../components/ui/icons";
 import { SearchInput } from "../components/ui/SearchInput";
 import { Pagination } from "../components/ui/Pagination";
+import { TableContainer } from "../components/ui/TableContainer";
 
 const PAGE_SIZE = 20;
 
@@ -155,7 +156,7 @@ export function PurchaseOrdersPage() {
 
       {error && <p className="rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
 
-      <div data-tour="table" className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+      <TableContainer scrollKey={page}>
         <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-sm">
           <thead className="bg-slate-50 dark:bg-slate-950">
             <tr>
@@ -209,7 +210,7 @@ export function PurchaseOrdersPage() {
             )}
           </tbody>
         </table>
-      </div>
+      </TableContainer>
 
       <Pagination page={page} totalPages={totalPages} total={total} onChange={setPage} />
 

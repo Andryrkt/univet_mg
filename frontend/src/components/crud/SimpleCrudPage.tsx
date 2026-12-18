@@ -7,6 +7,9 @@ import { HelpTooltip } from "../ui/HelpTooltip";
 import { PlusIcon, PencilIcon, TrashIcon } from "../ui/icons";
 import { IconButton } from "../ui/IconButton";
 import { SearchInput } from "../ui/SearchInput";
+import { useClientPagination } from "../../hooks/useClientPagination";
+import { TableContainer } from "../ui/TableContainer";
+import { Pagination } from "../ui/Pagination";
 
 export type CrudField<T> = {
   name: keyof T & string;
@@ -115,6 +118,8 @@ export function SimpleCrudPage<T extends { id: string }>({
       )
     : items;
 
+  const { page, setPage, total, totalPages, pageItems: pagedItems } = useClientPagination(filteredItems, search);
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -134,7 +139,7 @@ export function SimpleCrudPage<T extends { id: string }>({
 
       {error && <p className="rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
 
-      <div data-tour="table" className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+      <TableContainer scrollKey={page}>
         <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-sm">
           <thead className="bg-slate-50 dark:bg-slate-950">
             <tr>
@@ -160,7 +165,7 @@ export function SimpleCrudPage<T extends { id: string }>({
                 </td>
               </tr>
             ) : (
-              filteredItems.map((item) => (
+              pagedItems.map((item) => (
                 <tr key={item.id} className="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50">
                   {columns.map((c) => (
                     <td key={c.key} className="px-4 py-2 text-slate-700 dark:text-slate-300">
@@ -184,7 +189,8 @@ export function SimpleCrudPage<T extends { id: string }>({
             )}
           </tbody>
         </table>
-      </div>
+      </TableContainer>
+      <Pagination page={page} totalPages={totalPages} total={total} onChange={setPage} />
 
       <Modal
         open={modalOpen}
