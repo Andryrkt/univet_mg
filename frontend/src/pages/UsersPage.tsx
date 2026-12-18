@@ -143,7 +143,7 @@ export function UsersPage() {
               <th className="px-4 py-2 text-left font-medium text-slate-600 dark:text-slate-400">
                 <span className="inline-flex items-center gap-1.5">
                   Rôle
-                  <HelpTooltip text="Admin : accès complet, y compris utilisateurs et paramètres. Modérateur : catalogue, commandes fournisseurs, stock et ventes, mais pas les utilisateurs ni les paramètres. Vendeur : ventes, clients et caisse ; lecture seule sur le catalogue." />
+                  <HelpTooltip text="Admin : accès complet. Modérateur : tout sauf les utilisateurs, les connexions et les paramètres. Vendeur : ventes, caisse, clients et dépenses, catalogue en lecture seule sans prix d'achat, pas d'annulation de vente. Détail par module : page Guide, « Rôles et permissions »." />
                 </span>
               </th>
               <th className="px-4 py-2 text-left font-medium text-slate-600 dark:text-slate-400">
@@ -254,7 +254,7 @@ export function UsersPage() {
             label={
               <span className="inline-flex items-center gap-1.5">
                 Rôle
-                <HelpTooltip text="Admin : accès complet, y compris utilisateurs et paramètres. Modérateur : catalogue, commandes fournisseurs, stock et ventes, mais pas les utilisateurs ni les paramètres. Vendeur : ventes, clients et caisse ; lecture seule sur le catalogue." />
+                <HelpTooltip text="Admin : accès complet. Modérateur : tout sauf les utilisateurs, les connexions et les paramètres. Vendeur : ventes, caisse, clients et dépenses, catalogue en lecture seule sans prix d'achat, pas d'annulation de vente. Détail par module : page Guide, « Rôles et permissions »." />
               </span>
             }
             required
