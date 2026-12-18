@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, matchPath, useLocation } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useSettings } from "../../context/SettingsContext";
 import { useTour } from "../../context/TourContext";
@@ -25,10 +25,21 @@ import {
   ReceiptIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  ChevronDownIcon,
 } from "../ui/icons";
 import type { Role } from "../../lib/types";
 
 const SIDEBAR_STORAGE_KEY = "univet-sidebar-collapsed";
+const CLOSED_GROUPS_STORAGE_KEY = "univet-sidebar-closed-groups";
+
+function loadClosedGroups(): string[] {
+  try {
+    const value = JSON.parse(localStorage.getItem(CLOSED_GROUPS_STORAGE_KEY) ?? "[]");
+    return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
+  } catch {
+    return [];
+  }
+}
 
 type IconComponent = (props: { className?: string }) => JSX.Element;
 type NavItem = { to: string; label: string; icon: IconComponent; roles?: Role[]; end?: boolean };
@@ -94,7 +105,9 @@ export function AppLayout() {
   const { user, logout } = useAuth();
   const { settings } = useSettings();
   const { active: tourActive } = useTour();
+  const { pathname } = useLocation();
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(SIDEBAR_STORAGE_KEY) === "true");
+  const [closedGroups, setClosedGroups] = useState<string[]>(loadClosedGroups);
 
   useEffect(() => {
     document.title = settings.name;
@@ -103,6 +116,23 @@ export function AppLayout() {
   useEffect(() => {
     localStorage.setItem(SIDEBAR_STORAGE_KEY, String(collapsed));
   }, [collapsed]);
+
+  useEffect(() => {
+    localStorage.setItem(CLOSED_GROUPS_STORAGE_KEY, JSON.stringify(closedGroups));
+  }, [closedGroups]);
+
+  // Rouvre la section de la page courante quand on y navigue (lien direct, bouton retour, etc.)
+  useEffect(() => {
+    const activeGroup = navGroups.find((group) =>
+      group.items.some((item) => matchPath({ path: item.to, end: item.end ?? false }, pathname)),
+    );
+    if (activeGroup) {
+      setClosedGroups((prev) => (prev.includes(activeGroup.label) ? prev.filter((l) => l !== activeGroup.label) : prev));
+    }
+  }, [pathname]);
+
+  const toggleGroup = (label: string) =>
+    setClosedGroups((prev) => (prev.includes(label) ? prev.filter((l) => l !== label) : [...prev, label]));
 
   if (!user) return null;
 
@@ -142,38 +172,50 @@ export function AppLayout() {
           </button>
         </div>
         <nav className="flex flex-col gap-4 p-3">
-          {groups.map((group) => (
-            <div key={group.label}>
-              {!collapsed && (
-                <p className="px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
-                  {group.label}
-                </p>
-              )}
-              <div className="flex flex-col gap-1">
-                {group.items.map((item) => (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    end={item.end}
-                    data-tour={`nav-${item.to}`}
-                    title={collapsed ? item.label : undefined}
-                    className={({ isActive }) =>
-                      `flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium ${
-                        collapsed ? "justify-center" : ""
-                      } ${
-                        isActive
-                          ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900"
-                          : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-                      }`
-                    }
+          {groups.map((group) => {
+            // Menu réduit (icônes seules) ou visite guidée : toutes les sections restent dépliées
+            const open = collapsed || tourActive || !closedGroups.includes(group.label);
+            const groupId = `nav-group-${group.label}`;
+            return (
+              <div key={group.label}>
+                {!collapsed && (
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(group.label)}
+                    aria-expanded={open}
+                    aria-controls={groupId}
+                    className="flex w-full items-center justify-between rounded-md px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-300"
                   >
-                    <item.icon className="h-5 w-5 shrink-0" />
-                    {!collapsed && item.label}
-                  </NavLink>
-                ))}
+                    {group.label}
+                    <ChevronDownIcon className={`h-3.5 w-3.5 transition-transform duration-200 ${open ? "" : "-rotate-90"}`} />
+                  </button>
+                )}
+                <div id={groupId} className={open ? "flex flex-col gap-1" : "hidden"}>
+                  {group.items.map((item) => (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      end={item.end}
+                      data-tour={`nav-${item.to}`}
+                      title={collapsed ? item.label : undefined}
+                      className={({ isActive }) =>
+                        `flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium ${
+                          collapsed ? "justify-center" : ""
+                        } ${
+                          isActive
+                            ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900"
+                            : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                        }`
+                      }
+                    >
+                      <item.icon className="h-5 w-5 shrink-0" />
+                      {!collapsed && item.label}
+                    </NavLink>
+                  ))}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </nav>
       </aside>
 
