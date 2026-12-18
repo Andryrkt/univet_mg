@@ -11,7 +11,8 @@ import { AmountInput } from "../components/ui/AmountInput";
 import { Select } from "../components/ui/Select";
 import { Modal } from "../components/ui/Modal";
 import { HelpTooltip } from "../components/ui/HelpTooltip";
-import { PlusIcon } from "../components/ui/icons";
+import { PlusIcon, LayersIcon, PlusMinusIcon, PencilIcon, BanIcon } from "../components/ui/icons";
+import { IconButton } from "../components/ui/IconButton";
 import { SearchInput } from "../components/ui/SearchInput";
 
 function totalStock(product: Product): number {
@@ -286,7 +287,7 @@ export function ProductsPage() {
           />
         </div>
         {canWrite && (
-          <Button onClick={openCreate}>
+          <Button data-tour="add" onClick={openCreate}>
             <PlusIcon className="mr-1.5 h-4 w-4" />
             Ajouter
           </Button>
@@ -297,7 +298,7 @@ export function ProductsPage() {
 
       {error && <p className="rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+      <div data-tour="table" className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
         <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-sm">
           <thead className="bg-slate-50 dark:bg-slate-950">
             <tr>
@@ -311,7 +312,7 @@ export function ProductsPage() {
                 <th className="px-4 py-2 text-right font-medium text-slate-600 dark:text-slate-400">
                   <span className="inline-flex items-center justify-end gap-1.5">
                     Actions
-                    <HelpTooltip text="« Unités de vente » : ajoute d'autres unités pour vendre ce produit (ex. à la boîte en plus de la pièce). « Ajuster stock » : corrige la quantité en stock. « Modifier » : change les informations du produit. « Désactiver » : le retire des ventes sans supprimer son historique." />
+                    <HelpTooltip text="Survolez une icône pour voir son nom. « Unités de vente » : ajoute d'autres unités pour vendre ce produit (ex. à la boîte en plus de la pièce). « Ajuster le stock » : corrige la quantité en stock. « Modifier » : change les informations du produit. « Désactiver » : le retire des ventes sans supprimer son historique." />
                   </span>
                 </th>
               )}
@@ -330,7 +331,7 @@ export function ProductsPage() {
               </tr>
             )}
             {filteredProducts.map((p) => (
-              <tr key={p.id} className={!p.isActive ? "opacity-40" : ""}>
+              <tr key={p.id} className={`transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50 ${!p.isActive ? "opacity-40" : ""}`}>
                 <td className="px-4 py-2 text-slate-700 dark:text-slate-300">
                   {p.name}
                   {p.sku ? <span className="ml-1 text-xs text-slate-400 dark:text-slate-500">({p.sku})</span> : null}
@@ -354,24 +355,23 @@ export function ProductsPage() {
                   {totalStock(p)}
                 </td>
                 {canWrite && (
-                  <td className="space-x-2 px-4 py-2 text-right">
-                    <button onClick={() => openSellUnits(p)} className="text-sm text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100">
-                      Unités de vente
-                    </button>
-                    <button onClick={() => openAdjust(p)} className="text-sm text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100">
-                      Ajuster stock
-                    </button>
-                    <button onClick={() => openEdit(p)} className="text-sm text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100">
-                      Modifier
-                    </button>
-                    {p.isActive && (
-                      <button
-                        onClick={() => handleDeactivate(p)}
-                        className="text-sm text-red-500 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300"
-                      >
-                        Désactiver
-                      </button>
-                    )}
+                  <td className="px-4 py-2">
+                    <div data-tour="row-actions" className="flex items-center justify-end gap-0.5">
+                      <IconButton label="Unités de vente" onClick={() => openSellUnits(p)}>
+                        <LayersIcon />
+                      </IconButton>
+                      <IconButton label="Ajuster le stock" onClick={() => openAdjust(p)}>
+                        <PlusMinusIcon />
+                      </IconButton>
+                      <IconButton label="Modifier" onClick={() => openEdit(p)}>
+                        <PencilIcon />
+                      </IconButton>
+                      {p.isActive && (
+                        <IconButton label="Désactiver" variant="danger" onClick={() => handleDeactivate(p)}>
+                          <BanIcon />
+                        </IconButton>
+                      )}
+                    </div>
                   </td>
                 )}
               </tr>

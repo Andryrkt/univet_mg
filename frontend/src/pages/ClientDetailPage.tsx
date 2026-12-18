@@ -69,7 +69,7 @@ export function ClientDetailPage() {
 
       {error && <p className="rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
 
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
+      <div data-tour="client-animals" className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="font-semibold text-slate-900 dark:text-slate-100">Animaux</h2>
           <Button onClick={() => setModalOpen(true)}>
@@ -95,7 +95,7 @@ export function ClientDetailPage() {
         )}
       </div>
 
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
+      <div data-tour="client-purchases" className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
         <h2 className="mb-3 font-semibold text-slate-900 dark:text-slate-100">Historique des achats</h2>
         {client.sales.length === 0 ? (
           <p className="text-sm text-slate-400 dark:text-slate-500">Aucun achat enregistré.</p>

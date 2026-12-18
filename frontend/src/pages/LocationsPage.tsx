@@ -5,7 +5,8 @@ import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 import { Modal } from "../components/ui/Modal";
 import { HelpTooltip } from "../components/ui/HelpTooltip";
-import { PlusIcon } from "../components/ui/icons";
+import { PlusIcon, PencilIcon, BanIcon, RotateCcwIcon } from "../components/ui/icons";
+import { IconButton } from "../components/ui/IconButton";
 import { SearchInput } from "../components/ui/SearchInput";
 
 const emptyForm = { name: "", address: "", phone: "" };
@@ -97,7 +98,7 @@ export function LocationsPage() {
           <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100">Emplacements</h1>
           <HelpTooltip text="Vos points de vente/dépôts. Chacun a son propre stock, indépendant des autres — un produit peut être en stock à un emplacement et épuisé à un autre. N'importe quel utilisateur peut opérer depuis n'importe quel emplacement actif." />
         </div>
-        <Button onClick={openCreate}>
+        <Button data-tour="add" onClick={openCreate}>
           <PlusIcon className="mr-1.5 h-4 w-4" />
           Ajouter
         </Button>
@@ -107,7 +108,7 @@ export function LocationsPage() {
 
       {error && <p className="rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+      <div data-tour="table" className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
         <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-sm">
           <thead className="bg-slate-50 dark:bg-slate-950">
             <tr>
@@ -132,18 +133,26 @@ export function LocationsPage() {
               </tr>
             ) : (
               filteredLocations.map((l) => (
-                <tr key={l.id} className={!l.isActive ? "opacity-40" : ""}>
+                <tr key={l.id} className={`transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50 ${!l.isActive ? "opacity-40" : ""}`}>
                   <td className="px-4 py-2 font-medium text-slate-800 dark:text-slate-200">{l.name}</td>
                   <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{l.address ?? "—"}</td>
                   <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{l.phone ?? "—"}</td>
                   <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{l.isActive ? "Actif" : "Désactivé"}</td>
-                  <td className="space-x-2 px-4 py-2 text-right">
-                    <button onClick={() => openEdit(l)} className="text-sm text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100">
-                      Modifier
-                    </button>
-                    <button onClick={() => toggleActive(l)} className="text-sm text-red-500 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300">
-                      {l.isActive ? "Désactiver" : "Réactiver"}
-                    </button>
+                  <td className="px-4 py-2">
+                    <div data-tour="row-actions" className="flex items-center justify-end gap-0.5">
+                      <IconButton label="Modifier" onClick={() => openEdit(l)}>
+                        <PencilIcon />
+                      </IconButton>
+                      {l.isActive ? (
+                        <IconButton label="Désactiver" variant="danger" onClick={() => toggleActive(l)}>
+                          <BanIcon />
+                        </IconButton>
+                      ) : (
+                        <IconButton label="Réactiver" onClick={() => toggleActive(l)}>
+                          <RotateCcwIcon />
+                        </IconButton>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))

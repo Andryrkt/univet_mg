@@ -125,17 +125,19 @@ export function CashSessionPage() {
 
       {error && <p className="rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
 
-      <Select label="Emplacement" required value={locationId} onChange={(e) => setLocationId(e.target.value)}>
-        <option value="">Sélectionner…</option>
-        {locations.map((l) => (
-          <option key={l.id} value={l.id}>
-            {l.name}
-          </option>
-        ))}
-      </Select>
+      <div data-tour="cash-location">
+        <Select label="Emplacement" required value={locationId} onChange={(e) => setLocationId(e.target.value)}>
+          <option value="">Sélectionner…</option>
+          {locations.map((l) => (
+            <option key={l.id} value={l.id}>
+              {l.name}
+            </option>
+          ))}
+        </Select>
+      </div>
 
       {locationId && (
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
+        <div data-tour="cash-form" className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
           {!openSession ? (
             <form onSubmit={handleOpen} className="space-y-3">
               <h2 className="font-semibold text-slate-900 dark:text-slate-100">Ouvrir la caisse</h2>
@@ -220,7 +222,7 @@ export function CashSessionPage() {
 
       {locationId && history.length > 0 && (
         <>
-          <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+          <div data-tour="table" className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
             <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-sm">
               <thead className="bg-slate-50 dark:bg-slate-950">
                 <tr>
@@ -238,7 +240,7 @@ export function CashSessionPage() {
                 {history.map((s) => {
                   const diff = Number(s.difference ?? 0);
                   return (
-                    <tr key={s.id}>
+                    <tr key={s.id} className="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50">
                       <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{new Date(s.openedAt).toLocaleString()}</td>
                       <td className="px-4 py-2 text-slate-700 dark:text-slate-300">
                         {s.closedAt && new Date(s.closedAt).toLocaleString()}

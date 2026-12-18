@@ -10,6 +10,22 @@ export type User = {
   isActive?: boolean;
   createdAt?: string;
   onboardingCompletedAt?: string | null;
+  seenGuides?: string[];
+};
+
+export type UserSession = {
+  id: string;
+  userId: string;
+  user: Pick<User, "id" | "name" | "email" | "role">;
+  ipAddress: string | null;
+  userAgent: string | null;
+  createdAt: string;
+  lastSeenAt: string;
+  endedAt: string | null;
+  // Admin ayant fermé la session (déconnexion forcée / compte désactivé) ; null si l'utilisateur s'est déconnecté lui-même
+  endedBy?: { id: string; name: string } | null;
+  // Session de l'admin qui consulte la page
+  current: boolean;
 };
 
 export type Unit = { id: string; name: string; symbol: string | null };

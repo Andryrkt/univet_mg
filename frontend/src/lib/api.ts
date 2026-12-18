@@ -1,5 +1,9 @@
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:4000";
 
+// Émis quand l'API répond 401 en cours d'utilisation (session expirée ou fermée
+// par un administrateur) ; AuthContext l'écoute pour revenir à l'écran de connexion.
+export const UNAUTHORIZED_EVENT = "univet:unauthorized";
+
 export class ApiError extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -25,6 +29,9 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       message = data.error ?? message;
     } catch {
       // pas de corps JSON exploitable
+    }
+    if (response.status === 401 && path !== "/auth/login") {
+      window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
     }
     throw new ApiError(response.status, message);
   }

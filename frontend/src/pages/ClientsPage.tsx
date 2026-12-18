@@ -62,7 +62,7 @@ export function ClientsPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100">Clients</h1>
-        <Button onClick={() => setModalOpen(true)}>
+        <Button data-tour="add" onClick={() => setModalOpen(true)}>
           <PlusIcon className="mr-1.5 h-4 w-4" />
           Ajouter
         </Button>
@@ -72,7 +72,7 @@ export function ClientsPage() {
 
       {error && <p className="rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+      <div data-tour="table" className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
         <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-sm">
           <thead className="bg-slate-50 dark:bg-slate-950">
             <tr>
@@ -91,7 +91,7 @@ export function ClientsPage() {
               </tr>
             ) : (
               filteredClients.map((c) => (
-                <tr key={c.id}>
+                <tr key={c.id} className="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50">
                   <td className="px-4 py-2">
                     <Link to={`/clients/${c.id}`} className="font-medium text-slate-900 dark:text-slate-100 hover:underline">
                       {c.name}

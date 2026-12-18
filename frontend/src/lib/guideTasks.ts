@@ -1,11 +1,7 @@
-import { useState } from "react";
-import { useTour } from "../context/TourContext";
-import { Button } from "../components/ui/Button";
-import { ChevronRightIcon } from "../components/ui/icons";
+// Tâches courantes expliquées pas à pas (page Guide)
+export type GuideTask = { id: string; title: string; content: string[] };
 
-type Section = { id: string; title: string; content: string[] };
-
-const sections: Section[] = [
+export const guideTasks: GuideTask[] = [
   {
     id: "vente",
     title: "Faire une vente (point de vente)",
@@ -38,7 +34,7 @@ const sections: Section[] = [
     id: "stock",
     title: "Gérer le stock d'un produit",
     content: [
-      "Dans « Produits », le bouton « Ajuster stock » permet de corriger une quantité (positive pour ajouter, négative pour retirer), avec un motif optionnel.",
+      "Dans « Produits », l'icône « Ajuster le stock » (plus/moins) de chaque ligne permet de corriger une quantité (positive pour ajouter, négative pour retirer), avec un motif optionnel.",
       "Si vous ajoutez du stock, vous pouvez indiquer une date de péremption : elle sera suivie automatiquement (voir « Suivi des lots et péremptions » ci-dessous).",
       "Le seuil d'alerte stock (dans la fiche produit) déclenche une alerte sur le tableau de bord quand le stock passe en dessous.",
     ],
@@ -103,55 +99,3 @@ const sections: Section[] = [
     ],
   },
 ];
-
-export function HelpPage() {
-  const [open, setOpen] = useState<Record<string, boolean>>({ vente: true });
-  const { start } = useTour();
-
-  function toggle(id: string) {
-    setOpen((prev) => ({ ...prev, [id]: !prev[id] }));
-  }
-
-  return (
-    <div className="max-w-3xl space-y-4">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100">Aide</h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            Guide rapide des tâches courantes dans l'application.
-          </p>
-        </div>
-        <Button variant="secondary" onClick={start}>
-          Rejouer la visite guidée
-        </Button>
-      </div>
-
-      <div className="space-y-2">
-        {sections.map((s) => (
-          <div key={s.id} className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-            <button
-              type="button"
-              onClick={() => toggle(s.id)}
-              className="flex w-full items-center justify-between px-4 py-3 text-left"
-            >
-              <span className="font-medium text-slate-900 dark:text-slate-100">{s.title}</span>
-              <ChevronRightIcon
-                className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${open[s.id] ? "rotate-90" : ""}`}
-              />
-            </button>
-            {open[s.id] && (
-              <ul className="space-y-2 border-t border-slate-100 dark:border-slate-800 px-4 py-3 text-sm text-slate-600 dark:text-slate-400">
-                {s.content.map((line, i) => (
-                  <li key={i} className="flex gap-2">
-                    <span className="text-slate-300 dark:text-slate-600">•</span>
-                    <span>{line}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}

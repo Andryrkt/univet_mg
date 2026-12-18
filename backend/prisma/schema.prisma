@@ -48,6 +48,8 @@ model User {
   role                  Role      @default(SELLER)
   isActive              Boolean   @default(true)
   onboardingCompletedAt DateTime?
+  // Identifiants des guides de page déjà vus (lancement automatique à la première visite uniquement)
+  seenGuides            String[]  @default([])
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
 
@@ -60,6 +62,26 @@ model User {
   openedCashSessions    CashSession[]   @relation("CashSessionOpenedBy")
   closedCashSessions    CashSession[]   @relation("CashSessionClosedBy")
   expenses              Expense[]
+  sessions              UserSession[]   @relation("UserSessionUser")
+  endedSessions         UserSession[]   @relation("UserSessionEndedBy")
+}
+
+// Une ligne par connexion : sert au suivi des utilisateurs connectés (page Connexions).
+model UserSession {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation("UserSessionUser", fields: [userId], references: [id], onDelete: Cascade)
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+  endedAt    DateTime?
+  // Renseigné quand un admin a fermé la session (déconnexion forcée ou compte désactivé)
+  endedById  String?
+  endedBy    User?     @relation("UserSessionEndedBy", fields: [endedById], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([lastSeenAt])
 }
 
 // Emplacement / point de vente physique. Le catalogue (produits, catégories,

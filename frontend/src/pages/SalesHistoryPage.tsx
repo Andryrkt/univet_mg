@@ -246,18 +246,20 @@ export function SalesHistoryPage() {
 
       <div className="flex flex-wrap items-end gap-3">
         <SearchInput value={search} onChange={setSearch} placeholder="Rechercher par client, emplacement, vendeur…" className="max-w-sm" />
-        <Input
-          label={
-            <span className="inline-flex items-center gap-1.5">
-              Du
-              <HelpTooltip text="Filtre les ventes à partir de cette date incluse. Laissez vide pour ne pas limiter le début de la période." />
-            </span>
-          }
-          type="date"
-          value={dateFrom}
-          onChange={(e) => setDateFrom(e.target.value)}
-        />
-        <Input label="Au" type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
+        <div data-tour="sales-dates" className="flex flex-wrap items-end gap-3">
+          <Input
+            label={
+              <span className="inline-flex items-center gap-1.5">
+                Du
+                <HelpTooltip text="Filtre les ventes à partir de cette date incluse. Laissez vide pour ne pas limiter le début de la période." />
+              </span>
+            }
+            type="date"
+            value={dateFrom}
+            onChange={(e) => setDateFrom(e.target.value)}
+          />
+          <Input label="Au" type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
+        </div>
         {(dateFrom || dateTo) && (
           <button
             type="button"
@@ -274,7 +276,7 @@ export function SalesHistoryPage() {
 
       {error && <p className="rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+      <div data-tour="table" className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
         <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-sm">
           <thead className="bg-slate-50 dark:bg-slate-950">
             <tr>
@@ -306,7 +308,7 @@ export function SalesHistoryPage() {
                     setSelected(s);
                     resetSaleForms();
                   }}
-                  className={`cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800 ${s.cancelledAt ? "opacity-50" : ""}`}
+                  className={`cursor-pointer transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50 ${s.cancelledAt ? "opacity-50" : ""}`}
                 >
                   <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{new Date(s.createdAt).toLocaleString()}</td>
                   <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{s.client.name}</td>

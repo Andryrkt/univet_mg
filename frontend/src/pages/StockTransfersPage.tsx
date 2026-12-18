@@ -100,7 +100,7 @@ export function StockTransfersPage() {
 
       {error && <p className="rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
 
-      <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:grid-cols-2">
+      <form data-tour="transfer-form" onSubmit={handleSubmit} className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:grid-cols-2">
         <Select
           label="Produit"
           required
@@ -180,7 +180,7 @@ export function StockTransfersPage() {
 
       <SearchInput value={search} onChange={setSearch} placeholder="Rechercher par produit, emplacement…" className="max-w-sm" />
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+      <div data-tour="table" className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
         <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-sm">
           <thead className="bg-slate-50 dark:bg-slate-950">
             <tr>
@@ -201,7 +201,7 @@ export function StockTransfersPage() {
               </tr>
             ) : (
               transfers.map((t) => (
-                <tr key={t.id}>
+                <tr key={t.id} className="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50">
                   <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{new Date(t.createdAt).toLocaleString()}</td>
                   <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{t.product.name}</td>
                   <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{t.fromLocation.name}</td>

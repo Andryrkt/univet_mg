@@ -7,7 +7,8 @@ import { Input } from "../components/ui/Input";
 import { AmountInput } from "../components/ui/AmountInput";
 import { Select } from "../components/ui/Select";
 import { Modal } from "../components/ui/Modal";
-import { PlusIcon } from "../components/ui/icons";
+import { PlusIcon, XIcon } from "../components/ui/icons";
+import { IconButton } from "../components/ui/IconButton";
 import { HelpTooltip } from "../components/ui/HelpTooltip";
 import { formatAmount } from "../lib/format";
 
@@ -200,44 +201,48 @@ export function SalesPage() {
           <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100">Point de vente</h1>
           <HelpTooltip text="Choisissez l'emplacement, ajoutez des produits au panier, sélectionnez le client puis le mode de paiement. Le stock affiché est celui de l'emplacement choisi." />
         </div>
-        <Select
-          label={
-            <span className="inline-flex items-center gap-1.5">
-              Emplacement
-              <HelpTooltip text="Détermine le stock disponible affiché ci-dessous et l'emplacement d'où le produit sera vendu. Changer d'emplacement vide le panier." />
-            </span>
-          }
-          required
-          value={locationId}
-          onChange={(e) => changeLocation(e.target.value)}
-        >
-          <option value="">Sélectionner…</option>
-          {locations.map((l) => (
-            <option key={l.id} value={l.id}>
-              {l.name}
-            </option>
-          ))}
-        </Select>
-        <Select
-          label={
-            <span className="inline-flex items-center gap-1.5">
-              Ajouter un produit
-              <HelpTooltip text="Le stock disponible à cet emplacement est indiqué entre parenthèses. Un produit sans stock apparaît grisé et ne peut pas être ajouté." />
-            </span>
-          }
-          value=""
-          onChange={(e) => addOption(e.target.value)}
-          disabled={!locationId}
-        >
-          <option value="">Ajouter un produit…</option>
-          {options.map((o) => (
-            <option key={o.key} value={o.key} disabled={o.maxQuantity <= 0}>
-              {o.productName} — {formatAmount(o.unitPrice)} Ar ({o.unitLabel}, stock: {o.maxQuantity})
-            </option>
-          ))}
-        </Select>
+        <div data-tour="sale-location">
+          <Select
+            label={
+              <span className="inline-flex items-center gap-1.5">
+                Emplacement
+                <HelpTooltip text="Détermine le stock disponible affiché ci-dessous et l'emplacement d'où le produit sera vendu. Changer d'emplacement vide le panier." />
+              </span>
+            }
+            required
+            value={locationId}
+            onChange={(e) => changeLocation(e.target.value)}
+          >
+            <option value="">Sélectionner…</option>
+            {locations.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <div data-tour="sale-product">
+          <Select
+            label={
+              <span className="inline-flex items-center gap-1.5">
+                Ajouter un produit
+                <HelpTooltip text="Le stock disponible à cet emplacement est indiqué entre parenthèses. Un produit sans stock apparaît grisé et ne peut pas être ajouté." />
+              </span>
+            }
+            value=""
+            onChange={(e) => addOption(e.target.value)}
+            disabled={!locationId}
+          >
+            <option value="">Ajouter un produit…</option>
+            {options.map((o) => (
+              <option key={o.key} value={o.key} disabled={o.maxQuantity <= 0}>
+                {o.productName} — {formatAmount(o.unitPrice)} Ar ({o.unitLabel}, stock: {o.maxQuantity})
+              </option>
+            ))}
+          </Select>
+        </div>
 
-        <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+        <div data-tour="table" className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
           <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-sm">
             <thead className="bg-slate-50 dark:bg-slate-950">
               <tr>
@@ -260,7 +265,7 @@ export function SalesPage() {
                   const option = options.find((o) => o.key === line.key);
                   if (!option) return null;
                   return (
-                    <tr key={line.key}>
+                    <tr key={line.key} className="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50">
                       <td className="px-4 py-2 text-slate-700 dark:text-slate-300">
                         {option.productName} <span className="text-xs text-slate-400 dark:text-slate-500">({option.unitLabel})</span>
                       </td>
@@ -278,10 +283,12 @@ export function SalesPage() {
                       <td className="px-4 py-2 text-right text-slate-700 dark:text-slate-300">
                         {formatAmount(option.unitPrice * line.quantity)}
                       </td>
-                      <td className="px-4 py-2 text-right">
-                        <button onClick={() => removeLine(line.key)} className="text-sm text-red-500 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300">
-                          ✕
-                        </button>
+                      <td className="px-4 py-2">
+                        <div className="flex items-center justify-end">
+                          <IconButton label="Retirer du panier" variant="danger" onClick={() => removeLine(line.key)}>
+                            <XIcon />
+                          </IconButton>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -293,7 +300,7 @@ export function SalesPage() {
       </div>
 
       <div className="space-y-4">
-        <div className="space-y-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
+        <div data-tour="sale-client" className="space-y-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
           <div className="flex items-center justify-between">
             <h2 className="font-semibold text-slate-900 dark:text-slate-100">Client</h2>
             <button
@@ -315,7 +322,7 @@ export function SalesPage() {
           </Select>
         </div>
 
-        <div className="space-y-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
+        <div data-tour="sale-payment" className="space-y-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
           <div className="flex items-center justify-between text-lg font-semibold text-slate-900 dark:text-slate-100">
             <span>Total</span>
             <span>{formatAmount(total)} Ar</span>

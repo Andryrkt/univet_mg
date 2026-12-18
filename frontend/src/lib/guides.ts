@@ -1,0 +1,498 @@
+import type { Role } from "./types";
+
+// Une étape met en surbrillance l'élément portant data-tour="<target>".
+// Sans target, l'étape s'affiche au centre de l'écran (introduction).
+// Une étape dont l'élément n'est pas affiché (droits, données vides…) est sautée.
+export type GuideStep = {
+  target?: string;
+  title: string;
+  text: string;
+  roles?: Role[];
+};
+
+export type Guide = {
+  id: string;
+  // Motif de route react-router (ex. "/commandes/:id") ; absent pour la visite de bienvenue
+  path?: string;
+  title: string;
+  summary: string;
+  roles?: Role[];
+  // Pour les pages de détail, sans lien direct depuis le menu
+  howToOpen?: string;
+  steps: GuideStep[];
+};
+
+const MANAGERS: Role[] = ["ADMIN", "MODERATOR"];
+const ADMIN: Role[] = ["ADMIN"];
+
+export const WELCOME_GUIDE_ID = "bienvenue";
+
+export const guides: Guide[] = [
+  {
+    id: WELCOME_GUIDE_ID,
+    title: "Visite de bienvenue",
+    summary: "Découvrez le menu, l'organisation de l'application et où trouver de l'aide.",
+    steps: [
+      {
+        target: "sidebar",
+        title: "Bienvenue !",
+        text: "Voici le menu principal : il regroupe toutes les fonctionnalités par catégorie (Catalogue, Achats, Stock, Ventes, Dépenses…). Cliquez sur un titre de catégorie pour la replier ou la déplier.",
+      },
+      {
+        target: "nav-/",
+        title: "Tableau de bord",
+        text: "Vue d'ensemble : chiffres du jour, alertes de stock, produits qui périment bientôt, produits peu vendus.",
+      },
+      {
+        target: "nav-/produits",
+        title: "Produits",
+        text: "Gérez vos produits, leurs prix, et ajustez le stock à tout moment.",
+      },
+      {
+        target: "nav-/ventes",
+        title: "Point de vente",
+        text: "C'est ici que se font les ventes : ajoutez des produits au panier, choisissez le client et le mode de paiement.",
+      },
+      {
+        target: "nav-/caisse",
+        title: "Caisse",
+        text: "Déclarez le fond de caisse en début de service, et clôturez-la en fin de service.",
+      },
+      {
+        target: "nav-/utilisateurs",
+        title: "Utilisateurs",
+        text: "En tant qu'Admin, gérez les comptes et les rôles (Admin, Modérateur, Vendeur) de votre équipe ici.",
+        roles: ADMIN,
+      },
+      {
+        target: "guide-button",
+        title: "Un guide sur chaque page",
+        text: "À votre première visite d'une page, un guide vous en présente les éléments. Ce bouton le relance à tout moment.",
+      },
+      {
+        target: "nav-/guide",
+        title: "La page Guide",
+        text: "Elle regroupe les guides de toutes les pages et les tâches courantes expliquées pas à pas. Vous pouvez y rejouer cette visite.",
+      },
+      {
+        target: "header-user",
+        title: "Votre profil",
+        text: "Votre nom et votre rôle sont affichés ici, avec le bouton pour vous déconnecter.",
+      },
+    ],
+  },
+
+  // ── Général ──────────────────────────────────────────────────────────
+  {
+    id: "tableau-de-bord",
+    path: "/",
+    title: "Tableau de bord",
+    summary: "Les chiffres du jour et les alertes à traiter : stock bas, péremptions proches, produits qui ne se vendent pas.",
+    steps: [
+      {
+        title: "Tableau de bord",
+        text: "C'est la page d'accueil : un coup d'œil chaque matin suffit pour savoir ce qui demande votre attention.",
+      },
+      {
+        target: "dashboard-stats",
+        title: "Les chiffres du jour",
+        text: "Nombre de produits actifs, ventes du jour, chiffre d'affaires et dépenses du jour (en Ariary). Ils se remettent à zéro chaque jour.",
+      },
+      {
+        target: "dashboard-low-stock",
+        title: "Alertes de stock bas",
+        text: "Produits dont le stock est passé sous leur seuil d'alerte, par emplacement. Pensez à passer une commande fournisseur ou à faire un transfert.",
+      },
+      {
+        target: "dashboard-expiring",
+        title: "Produits qui périment bientôt",
+        text: "Lots dont la date de péremption approche. Le nombre de jours d'alerte se règle dans Paramètres.",
+      },
+      {
+        target: "dashboard-slow",
+        title: "Produits peu vendus",
+        text: "Produits actifs sans vente depuis un certain temps (réglable dans Paramètres) : à mettre en avant ou à ne plus commander.",
+      },
+    ],
+  },
+
+  // ── Catalogue ────────────────────────────────────────────────────────
+  {
+    id: "produits",
+    path: "/produits",
+    title: "Produits",
+    summary: "Le catalogue : prix, catégories, unités, stock total, unités de vente alternatives et ajustements de stock.",
+    steps: [
+      {
+        title: "Produits",
+        text: "Tous les produits du cabinet avec leur prix et leur stock total, tous emplacements confondus. Un stock affiché en rouge est sous le seuil d'alerte.",
+      },
+      {
+        target: "add",
+        title: "Ajouter un produit",
+        text: "Créez un produit avec sa catégorie, son unité de stock (la plus petite unité vendue : comprimé, pièce, ml…), ses prix et son seuil d'alerte.",
+        roles: MANAGERS,
+      },
+      {
+        target: "search",
+        title: "Rechercher",
+        text: "Filtrez la liste par nom, référence ou catégorie.",
+      },
+      {
+        target: "table",
+        title: "La liste des produits",
+        text: "Le code à 3 lettres indique la catégorie. Les produits désactivés apparaissent grisés.",
+      },
+      {
+        target: "row-actions",
+        title: "Les actions",
+        text: "Survolez une icône pour voir son nom : unités de vente (vendre aussi à la boîte, par ex.), ajuster le stock (corriger une quantité, ajouter une date de péremption), modifier, désactiver.",
+        roles: MANAGERS,
+      },
+    ],
+  },
+  {
+    id: "categories",
+    path: "/categories",
+    title: "Catégories",
+    summary: "Classer les produits en catégories et sous-catégories, chacune avec un code de 3 lettres.",
+    roles: MANAGERS,
+    steps: [
+      {
+        title: "Catégories",
+        text: "Les catégories classent vos produits (Médicament, Alimentation…). Chacune a un code de 3 lettres affiché à côté des produits.",
+      },
+      { target: "add", title: "Ajouter une catégorie", text: "Créez une catégorie principale avec son nom et un code de 3 lettres (ex. MED pour Médicament)." },
+      { target: "search", title: "Rechercher", text: "Filtrez par nom ou par code." },
+      { target: "table", title: "L'arborescence", text: "Les sous-catégories apparaissent sous leur catégorie parente." },
+      {
+        target: "row-actions",
+        title: "Les actions",
+        text: "Ajoutez une sous-catégorie, modifiez ou supprimez. Une catégorie qui contient encore des produits ne peut pas être supprimée.",
+      },
+    ],
+  },
+  {
+    id: "unites",
+    path: "/unites",
+    title: "Unités",
+    summary: "Les unités de stock et de vente des produits (comprimé, flacon, boîte…).",
+    roles: MANAGERS,
+    steps: [
+      {
+        title: "Unités",
+        text: "Les unités dans lesquelles vos produits sont stockés et vendus. Choisissez pour chaque produit la plus petite unité vendue.",
+      },
+      { target: "add", title: "Ajouter une unité", text: "Donnez un nom (Comprimé) et, si vous voulez, un symbole court (cp)." },
+      { target: "search", title: "Rechercher", text: "Filtrez la liste des unités." },
+      { target: "table", title: "La liste", text: "Les unités utilisées par des produits ne peuvent pas être supprimées." },
+      { target: "row-actions", title: "Les actions", text: "Modifiez ou supprimez une unité." },
+    ],
+  },
+
+  // ── Achats ───────────────────────────────────────────────────────────
+  {
+    id: "fournisseurs",
+    path: "/fournisseurs",
+    title: "Fournisseurs",
+    summary: "Le carnet d'adresses des fournisseurs, nécessaire pour passer des commandes.",
+    roles: MANAGERS,
+    steps: [
+      { title: "Fournisseurs", text: "Ajoutez un fournisseur avant de pouvoir lui passer une commande. Ses coordonnées servent aussi à le recontacter." },
+      { target: "add", title: "Ajouter un fournisseur", text: "Nom, téléphone, email et adresse." },
+      { target: "search", title: "Rechercher", text: "Retrouvez un fournisseur par son nom ou ses coordonnées." },
+      { target: "table", title: "La liste", text: "Tous vos fournisseurs." },
+      { target: "row-actions", title: "Les actions", text: "Modifiez ses coordonnées ou supprimez un fournisseur sans commande." },
+    ],
+  },
+  {
+    id: "commandes",
+    path: "/commandes",
+    title: "Commandes fournisseurs",
+    summary: "Passer une commande à un fournisseur, puis la suivre jusqu'à sa réception complète.",
+    roles: MANAGERS,
+    steps: [
+      {
+        title: "Commandes fournisseurs",
+        text: "Une commande décrit ce que vous attendez d'un fournisseur, pour un emplacement donné. Le stock n'augmente qu'à la réception.",
+      },
+      { target: "add", title: "Nouvelle commande", text: "Choisissez le fournisseur, l'emplacement de livraison, puis ajoutez les produits avec quantité et prix unitaire." },
+      { target: "search", title: "Rechercher", text: "Filtrez par fournisseur, emplacement ou statut." },
+      {
+        target: "table",
+        title: "Suivi des commandes",
+        text: "Le statut indique où en est chaque commande : en attente, partiellement reçue, reçue ou annulée. Cliquez sur une commande pour l'ouvrir et la réceptionner.",
+      },
+    ],
+  },
+  {
+    id: "commande-detail",
+    path: "/commandes/:id",
+    title: "Détail d'une commande",
+    summary: "Réceptionner une commande (en une ou plusieurs fois), imprimer le bon de commande, clôturer ou annuler.",
+    roles: MANAGERS,
+    howToOpen: "Ouvrez une commande depuis la liste des Commandes fournisseurs.",
+    steps: [
+      { title: "Détail de la commande", text: "Tout ce qu'il faut pour recevoir la marchandise commandée." },
+      {
+        target: "po-actions",
+        title: "Les actions",
+        text: "Générez le bon de commande à envoyer au fournisseur. « Réceptionner » ajoute au stock les quantités saisies. Tant que rien n'est reçu, la commande peut être annulée ; si un solde ne sera jamais livré, clôturez-la.",
+      },
+      {
+        target: "table",
+        title: "Les lignes",
+        text: "Pour chaque produit : quantité commandée, déjà reçue, et les champs pour saisir la quantité reçue aujourd'hui et sa date de péremption.",
+      },
+      { target: "po-receptions", title: "Historique des réceptions", text: "Chaque réception, avec son bon imprimable." },
+    ],
+  },
+
+  // ── Stock ────────────────────────────────────────────────────────────
+  {
+    id: "emplacements",
+    path: "/emplacements",
+    title: "Emplacements",
+    summary: "Les points de vente et lieux de stockage : chacun a son propre stock.",
+    roles: MANAGERS,
+    steps: [
+      {
+        title: "Emplacements",
+        text: "Chaque emplacement (cabinet, annexe, dépôt…) a son propre stock par produit. Tout utilisateur peut travailler depuis n'importe quel emplacement actif.",
+      },
+      { target: "add", title: "Ajouter un emplacement", text: "Nom, adresse et téléphone." },
+      { target: "search", title: "Rechercher", text: "Filtrez la liste." },
+      { target: "table", title: "La liste", text: "Les emplacements désactivés apparaissent grisés." },
+      {
+        target: "row-actions",
+        title: "Les actions",
+        text: "Modifiez ou désactivez : un emplacement désactivé disparaît des listes de choix sans perdre son historique. Il peut être réactivé.",
+      },
+    ],
+  },
+  {
+    id: "transferts",
+    path: "/transferts-stock",
+    title: "Transferts de stock",
+    summary: "Déplacer du stock d'un emplacement à un autre.",
+    roles: MANAGERS,
+    steps: [
+      { title: "Transferts de stock", text: "Pour réapprovisionner un emplacement à partir d'un autre." },
+      {
+        target: "transfer-form",
+        title: "Nouveau transfert",
+        text: "Choisissez le produit, l'emplacement de départ et d'arrivée, puis la quantité. Les dates de péremption des lots sont conservées à l'arrivée.",
+      },
+      { target: "search", title: "Rechercher", text: "Filtrez l'historique par produit ou emplacement." },
+      { target: "table", title: "Historique", text: "Tous les transferts effectués, du plus récent au plus ancien." },
+    ],
+  },
+  {
+    id: "mouvements",
+    path: "/mouvements-stock",
+    title: "Mouvements de stock",
+    summary: "Le journal de toutes les entrées et sorties de stock.",
+    roles: MANAGERS,
+    steps: [
+      {
+        title: "Mouvements de stock",
+        text: "Chaque variation de stock est enregistrée ici : vente, réception, transfert, ajustement manuel, annulation de vente…",
+      },
+      { target: "search", title: "Rechercher", text: "Filtrez par produit, emplacement ou type de mouvement." },
+      {
+        target: "table",
+        title: "Le journal",
+        text: "Date, produit, emplacement, type, quantité et utilisateur à l'origine du mouvement. Utile pour comprendre un écart de stock.",
+      },
+    ],
+  },
+
+  // ── Ventes ───────────────────────────────────────────────────────────
+  {
+    id: "point-de-vente",
+    path: "/ventes",
+    title: "Point de vente",
+    summary: "Enregistrer une vente : emplacement, panier, client, paiement.",
+    steps: [
+      { title: "Point de vente", text: "Une vente se fait en quatre étapes, de haut en bas." },
+      {
+        target: "sale-location",
+        title: "1. L'emplacement",
+        text: "D'où part la marchandise. Le stock affiché dépend de ce choix ; changer d'emplacement vide le panier.",
+      },
+      {
+        target: "sale-product",
+        title: "2. Les produits",
+        text: "Ajoutez les produits au panier. L'unité (pièce, boîte…) et le stock disponible sont indiqués ; un produit sans stock est grisé.",
+      },
+      { target: "table", title: "Le panier", text: "Ajustez les quantités ou retirez une ligne." },
+      {
+        target: "sale-client",
+        title: "3. Le client",
+        text: "Choisissez le client. S'il n'existe pas encore, « Nouveau client » le crée sans quitter la vente.",
+      },
+      {
+        target: "sale-payment",
+        title: "4. Le paiement",
+        text: "Payé intégralement, paiement partiel (le reste reste dû) ou à crédit. En espèces, saisissez le montant reçu pour voir le rendu. Cliquez enfin sur « Valider la vente ».",
+      },
+    ],
+  },
+  {
+    id: "historique-ventes",
+    path: "/historique-ventes",
+    title: "Historique des ventes",
+    summary: "Retrouver une vente, encaisser un impayé, ajouter des produits, imprimer ou annuler.",
+    steps: [
+      { title: "Historique des ventes", text: "Toutes les ventes, de la plus récente à la plus ancienne." },
+      { target: "search", title: "Rechercher", text: "Par client, emplacement ou vendeur." },
+      { target: "sales-dates", title: "Filtrer par date", text: "Limitez la liste à une période (du… au…)." },
+      {
+        target: "table",
+        title: "Les ventes",
+        text: "Un badge signale les ventes partiellement payées ou impayées. Cliquez sur une vente pour l'ouvrir : enregistrer un paiement, ajouter des produits, imprimer la facture ou le ticket, ou l'annuler (Admin et Modérateur).",
+      },
+    ],
+  },
+  {
+    id: "caisse",
+    path: "/caisse",
+    title: "Caisse",
+    summary: "Ouvrir la caisse avec un fond de départ, la clôturer en fin de service et contrôler l'écart.",
+    steps: [
+      { title: "Caisse", text: "Une caisse par emplacement : ouverte en début de service, clôturée en fin de service." },
+      { target: "cash-location", title: "L'emplacement", text: "Choisissez la caisse de quel emplacement vous gérez." },
+      {
+        target: "cash-form",
+        title: "Ouvrir ou clôturer",
+        text: "À l'ouverture, déclarez le fond de caisse. À la clôture, saisissez l'argent réellement compté : l'application calcule le montant théorique (fond + ventes en espèces − dépenses en espèces) et l'écart.",
+      },
+      { target: "table", title: "Historique", text: "Les sessions de caisse précédentes avec leurs écarts." },
+    ],
+  },
+  {
+    id: "clients",
+    path: "/clients",
+    title: "Clients",
+    summary: "Les fiches clients et leurs animaux.",
+    steps: [
+      { title: "Clients", text: "Le fichier de vos clients. Un client est nécessaire pour chaque vente." },
+      { target: "add", title: "Ajouter un client", text: "Au minimum un nom et un téléphone." },
+      { target: "search", title: "Rechercher", text: "Par nom, téléphone ou email." },
+      { target: "table", title: "La liste", text: "Cliquez sur le nom d'un client pour ouvrir sa fiche : ses animaux et l'historique de ses achats." },
+    ],
+  },
+  {
+    id: "client-detail",
+    path: "/clients/:id",
+    title: "Fiche client",
+    summary: "Les animaux d'un client et l'historique de ses achats.",
+    howToOpen: "Cliquez sur le nom d'un client dans la page Clients.",
+    steps: [
+      { title: "Fiche client", text: "Les coordonnées du client, ses animaux et ses achats." },
+      { target: "client-animals", title: "Animaux", text: "Ajoutez ses animaux : nom, espèce, race et notes." },
+      { target: "client-purchases", title: "Historique des achats", text: "Toutes ses ventes, de la plus récente à la plus ancienne." },
+    ],
+  },
+
+  // ── Dépenses ─────────────────────────────────────────────────────────
+  {
+    id: "depenses",
+    path: "/depenses",
+    title: "Dépenses",
+    summary: "Enregistrer les sorties d'argent du cabinet (loyer, salaires, transport…).",
+    steps: [
+      { title: "Dépenses", text: "Chaque sortie d'argent du cabinet, classée par catégorie." },
+      {
+        target: "expense-form",
+        title: "Nouvelle dépense",
+        text: "Catégorie, emplacement, montant, mode de paiement et note éventuelle. Une dépense en espèces est déduite de la caisse à sa prochaine clôture.",
+      },
+      { target: "search", title: "Rechercher", text: "Par catégorie, emplacement ou note." },
+      { target: "table", title: "Historique", text: "Toutes les dépenses enregistrées." },
+    ],
+  },
+  {
+    id: "categories-depenses",
+    path: "/categories-depenses",
+    title: "Catégories de dépenses",
+    summary: "Les catégories proposées lors de l'enregistrement d'une dépense.",
+    roles: MANAGERS,
+    steps: [
+      { title: "Catégories de dépenses", text: "Classez vos dépenses (loyer, salaires, transport, fournitures…)." },
+      { target: "add", title: "Ajouter une catégorie", text: "Elle sera aussitôt proposée dans la page Dépenses." },
+      { target: "search", title: "Rechercher", text: "Filtrez la liste." },
+      { target: "table", title: "La liste", text: "Toutes les catégories." },
+      { target: "row-actions", title: "Les actions", text: "Renommez ou supprimez une catégorie." },
+    ],
+  },
+
+  // ── Administration ───────────────────────────────────────────────────
+  {
+    id: "utilisateurs",
+    path: "/utilisateurs",
+    title: "Utilisateurs",
+    summary: "Les comptes de l'équipe et leurs rôles.",
+    roles: ADMIN,
+    steps: [
+      {
+        title: "Utilisateurs",
+        text: "Admin : accès complet. Modérateur : catalogue, achats, stock et ventes. Vendeur : ventes, clients et caisse.",
+      },
+      { target: "add", title: "Ajouter un utilisateur", text: "Nom, email, mot de passe initial (à lui communiquer) et rôle." },
+      { target: "search", title: "Rechercher", text: "Par nom, email ou rôle." },
+      { target: "table", title: "La liste", text: "Les comptes désactivés apparaissent grisés." },
+      {
+        target: "row-actions",
+        title: "Désactiver / réactiver",
+        text: "Un compte désactivé ne peut plus se connecter et est déconnecté immédiatement de tous ses appareils. Son historique est conservé.",
+      },
+    ],
+  },
+  {
+    id: "connexions",
+    path: "/connexions",
+    title: "Connexions",
+    summary: "Qui est connecté en ce moment, l'historique des connexions et la déconnexion forcée.",
+    roles: ADMIN,
+    steps: [
+      { title: "Connexions", text: "Le suivi des connexions à l'application. La page se met à jour toute seule toutes les 30 secondes." },
+      {
+        target: "connections-online",
+        title: "En ligne maintenant",
+        text: "Les utilisateurs actifs dans les 5 dernières minutes, avec leur appareil. L'icône de déconnexion ferme leur session : ils reviennent à l'écran de connexion.",
+      },
+      {
+        target: "connections-history",
+        title: "Historique",
+        text: "Toutes les connexions, filtrables par utilisateur : heure, durée, appareil, et qui a fermé la session.",
+      },
+    ],
+  },
+  {
+    id: "parametres",
+    path: "/parametres",
+    title: "Paramètres",
+    summary: "Les informations du cabinet et les seuils d'alerte du tableau de bord.",
+    roles: ADMIN,
+    steps: [
+      {
+        title: "Paramètres du cabinet",
+        text: "Le nom, les coordonnées et les seuils d'alerte. Le nom et les coordonnées apparaissent sur les factures et tickets.",
+      },
+      {
+        target: "settings-form",
+        title: "Le formulaire",
+        text: "En bas, réglez le nombre de jours avant péremption pour l'alerte, et le nombre de jours sans vente pour « Produits peu vendus ». Cliquez sur Enregistrer.",
+      },
+    ],
+  },
+];
+
+export function getGuide(id: string) {
+  return guides.find((g) => g.id === id);
+}
+
+export function canSeeGuide(guide: Guide, role: Role) {
+  return !guide.roles || guide.roles.includes(role);
+}
