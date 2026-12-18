@@ -41,6 +41,19 @@ Gère plusieurs **emplacements/points de vente**, chacun avec son propre stock p
 
 `admin@univet.mg` / `Admin123!` (à changer après la première connexion avec **Mot de passe** en haut de l'écran ; un Admin peut aussi réinitialiser le mot de passe d'un autre compte depuis la page **Utilisateurs**). Personnalisable via `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` dans `.env` avant le premier seed.
 
+## Mot de passe oublié
+
+- **Un utilisateur** a oublié son mot de passe : un Admin le réinitialise depuis la page **Utilisateurs** (icône clé), puis lui communique le nouveau mot de passe. L'utilisateur le change ensuite lui-même avec **Mot de passe** en haut de l'écran.
+- **Le seul Admin** a oublié le sien (ou plus aucun Admin ne peut se connecter) : depuis le serveur, lancer la commande de secours. Elle génère un mot de passe provisoire affiché une seule fois, ferme les sessions du compte et le réactive s'il était désactivé. Sans email, elle liste les comptes admin.
+
+  ```bash
+  # Développement
+  docker compose exec backend npm run reset-password -- admin@univet.mg
+
+  # Production (image « migrate », qui contient tsx et Prisma)
+  docker compose -f docker-compose.prod.yml run --rm migrate npm run reset-password -- admin@univet.mg
+  ```
+
 ## Données d'exemple
 
 Le seed ([backend/prisma/seed.ts](backend/prisma/seed.ts)) crée, si la base est vide : 4 unités, 4 catégories, 3 fournisseurs, 8 produits, 3 commandes fournisseurs déjà réceptionnées (stock initial), 4 clients avec leurs animaux, et une vente d'exemple. Il est idempotent : relancer `prisma db seed` ne duplique rien tant que des unités existent déjà (le compte admin, lui, est recréé uniquement s'il n'existe pas).
