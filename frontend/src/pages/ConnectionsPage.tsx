@@ -70,6 +70,9 @@ function sessionStatus(session: UserSession, now: number, windowMinutes: number)
       className: "bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300",
     };
   }
+  if (session.endedAt && session.endReason === "IDLE") {
+    return { label: "Inactivité", className: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400" };
+  }
   if (session.endedAt) {
     return { label: "Déconnecté", className: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400" };
   }

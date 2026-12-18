@@ -1,0 +1,4 @@
+-- AlterTable
+ALTER TABLE "UserSession" ADD COLUMN     "endReason" TEXT,
+ADD COLUMN     "lastActivityAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP;
+

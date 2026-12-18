@@ -1,25 +1,33 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, UNAUTHORIZED_EVENT } from "../lib/api";
+import { getIdleMs, resetActivity } from "../lib/activity";
 import type { User } from "../lib/types";
 
 type AuthContextValue = {
   user: User | null;
   loading: boolean;
-  // Vrai quand la session a été fermée côté serveur pendant l'utilisation (déconnexion forcée, compte désactivé…)
-  sessionEnded: boolean;
+  // Pourquoi l'utilisateur a été déconnecté sans le demander : "idle" = inactivité,
+  // "closed" = session fermée côté serveur (déconnexion forcée, compte désactivé…)
+  sessionEndReason: SessionEndReason | null;
+  // Délai de déconnexion automatique après inactivité
+  idleTimeoutMinutes: number;
   login: (email: string, password: string) => Promise<void>;
-  logout: () => Promise<void>;
+  logout: (reason?: "idle") => Promise<void>;
   completeOnboarding: () => Promise<void>;
   markGuideSeen: (guideId: string) => Promise<void>;
   resetGuides: () => Promise<void>;
 };
+
+export type SessionEndReason = "idle" | "closed";
+const DEFAULT_IDLE_TIMEOUT_MINUTES = 15;
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
-  const [sessionEnded, setSessionEnded] = useState(false);
+  const [sessionEndReason, setSessionEndReason] = useState<SessionEndReason | null>(null);
+  const [idleTimeoutMinutes, setIdleTimeoutMinutes] = useState(DEFAULT_IDLE_TIMEOUT_MINUTES);
   const userRef = useRef<User | null>(null);
   userRef.current = user;
 
@@ -27,7 +35,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     function handleUnauthorized() {
       // Ignoré au démarrage (pas encore connecté) : seulement si on perd une session active
       if (!userRef.current) return;
-      setSessionEnded(true);
+      setSessionEndReason((current) => current ?? "closed");
       setUser(null);
     }
     window.addEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);
@@ -37,7 +45,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     api
       .get<User>("/auth/me")
-      .then(setUser)
+      .then((me) => {
+        if (me.idleTimeoutMinutes) setIdleTimeoutMinutes(me.idleTimeoutMinutes);
+        setUser(me);
+      })
       .catch(() => setUser(null))
       .finally(() => setLoading(false));
   }, []);
@@ -48,7 +59,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!userId) return;
     const beat = () => {
-      if (document.visibilityState === "visible") api.post("/auth/heartbeat").catch(() => {});
+      if (document.visibilityState === "visible") {
+        // Le signal n'est pas une activité : il transmet depuis quand l'utilisateur n'a rien fait
+        api.post("/auth/heartbeat", { idleSeconds: Math.floor(getIdleMs() / 1000) }).catch(() => {});
+      }
     };
     const interval = window.setInterval(beat, 60_000);
     document.addEventListener("visibilitychange", beat);
@@ -60,13 +74,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function login(email: string, password: string) {
     const loggedInUser = await api.post<User>("/auth/login", { email, password });
-    setSessionEnded(false);
+    resetActivity();
+    if (loggedInUser.idleTimeoutMinutes) setIdleTimeoutMinutes(loggedInUser.idleTimeoutMinutes);
+    setSessionEndReason(null);
     setUser(loggedInUser);
   }
 
-  async function logout() {
-    await api.post("/auth/logout");
-    setUser(null);
+  async function logout(reason?: "idle") {
+    try {
+      await api.post("/auth/logout", reason ? { reason } : undefined);
+    } finally {
+      // Déconnecté côté navigateur même si le serveur ne répond pas
+      if (reason) setSessionEndReason(reason);
+      setUser(null);
+    }
   }
 
   async function completeOnboarding() {
@@ -88,7 +109,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, sessionEnded, login, logout, completeOnboarding, markGuideSeen, resetGuides }}>
+    <AuthContext.Provider value={{ user, loading, sessionEndReason, idleTimeoutMinutes, login, logout, completeOnboarding, markGuideSeen, resetGuides }}>
       {children}
     </AuthContext.Provider>
   );

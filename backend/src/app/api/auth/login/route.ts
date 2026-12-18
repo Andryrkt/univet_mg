@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyPassword, signSession, sessionCookieOptions } from "@/lib/auth";
-import { startUserSession } from "@/lib/user-sessions";
+import { startUserSession, IDLE_TIMEOUT_MS } from "@/lib/user-sessions";
 
 export async function POST(request: Request) {
   const body = await request.json();
@@ -32,6 +32,7 @@ export async function POST(request: Request) {
     role: user.role,
     onboardingCompletedAt: user.onboardingCompletedAt,
     seenGuides: user.seenGuides,
+    idleTimeoutMinutes: IDLE_TIMEOUT_MS / 60000,
   });
 
   const cookie = sessionCookieOptions();
