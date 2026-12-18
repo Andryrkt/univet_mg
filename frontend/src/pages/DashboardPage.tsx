@@ -107,14 +107,14 @@ export function DashboardPage() {
     <div className="space-y-6">
       <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100">Tableau de bord</h1>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div data-tour="dashboard-stats" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Produits actifs" value={activeProducts.length} />
         <StatCard label="Ventes aujourd'hui" value={salesToday.length} />
         <StatCard label="Chiffre d'affaires du jour" value={`${formatAmount(totalToday)} Ar`} />
         <StatCard label="Dépenses du jour" value={`${formatAmount(totalExpensesToday)} Ar`} />
       </div>
 
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
+      <div data-tour="dashboard-low-stock" className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
         <h2 className="mb-3 font-semibold text-slate-900 dark:text-slate-100">Alertes de stock bas</h2>
         {lowStock.length === 0 ? (
           <p className="text-sm text-slate-400 dark:text-slate-500">Aucune alerte, tous les stocks sont au-dessus du seuil.</p>
@@ -134,7 +134,7 @@ export function DashboardPage() {
         )}
       </div>
 
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
+      <div data-tour="dashboard-expiring" className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
         <h2 className="mb-3 font-semibold text-slate-900 dark:text-slate-100">Produits qui périment bientôt</h2>
         {expiring.length === 0 ? (
           <p className="text-sm text-slate-400 dark:text-slate-500">
@@ -159,7 +159,7 @@ export function DashboardPage() {
         )}
       </div>
 
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
+      <div data-tour="dashboard-slow" className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
         <h2 className="mb-3 font-semibold text-slate-900 dark:text-slate-100">Produits peu vendus</h2>
         {slowMoving.length === 0 ? (
           <p className="text-sm text-slate-400 dark:text-slate-500">

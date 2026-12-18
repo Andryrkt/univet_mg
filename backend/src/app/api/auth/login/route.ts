@@ -31,6 +31,7 @@ export async function POST(request: Request) {
     name: user.name,
     role: user.role,
     onboardingCompletedAt: user.onboardingCompletedAt,
+    seenGuides: user.seenGuides,
   });
 
   const cookie = sessionCookieOptions();

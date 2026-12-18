@@ -126,7 +126,7 @@ export function PurchaseOrderDetailPage() {
             <span className="font-medium">{statusLabel[order.status]}</span>
           </p>
         </div>
-        <div className="flex gap-2">
+        <div data-tour="po-actions" className="flex gap-2">
           <Link to={`/commandes/${order.id}/imprimer`} target="_blank" rel="noopener noreferrer">
             <Button variant="secondary">Générer le bon de commande</Button>
           </Link>
@@ -150,7 +150,7 @@ export function PurchaseOrderDetailPage() {
 
       {error && <p className="rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+      <div data-tour="table" className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
         <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-sm">
           <thead className="bg-slate-50 dark:bg-slate-950">
             <tr>
@@ -233,7 +233,7 @@ export function PurchaseOrderDetailPage() {
       </div>
 
       {receptions.length > 0 && (
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
+        <div data-tour="po-receptions" className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
           <h2 className="mb-3 font-semibold text-slate-900 dark:text-slate-100">Historique des réceptions</h2>
           <ul className="divide-y divide-slate-100 dark:divide-slate-800">
             {receptions.map((batch) => (

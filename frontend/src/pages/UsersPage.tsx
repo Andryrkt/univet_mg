@@ -78,7 +78,7 @@ export function UsersPage() {
           <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100">Utilisateurs</h1>
           <HelpTooltip text="Gérez les comptes de votre équipe et leurs rôles. Désactiver un compte l'empêche de se connecter, sans supprimer son historique (ventes, mouvements de stock…). N'importe quel utilisateur actif peut opérer depuis n'importe quel emplacement." />
         </div>
-        <Button onClick={() => setModalOpen(true)}>
+        <Button data-tour="add" onClick={() => setModalOpen(true)}>
           <PlusIcon className="mr-1.5 h-4 w-4" />
           Ajouter
         </Button>
@@ -88,7 +88,7 @@ export function UsersPage() {
 
       {error && <p className="rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+      <div data-tour="table" className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
         <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-sm">
           <thead className="bg-slate-50 dark:bg-slate-950">
             <tr>
@@ -124,7 +124,7 @@ export function UsersPage() {
                 <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{u.role}</td>
                 <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{u.isActive ? "Actif" : "Désactivé"}</td>
                 <td className="px-4 py-2">
-                  <div className="flex items-center justify-end">
+                  <div data-tour="row-actions" className="flex items-center justify-end">
                     {u.isActive ? (
                       <IconButton label="Désactiver" variant="danger" onClick={() => toggleActive(u)}>
                         <BanIcon />

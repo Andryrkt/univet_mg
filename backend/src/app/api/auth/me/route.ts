@@ -7,7 +7,7 @@ export async function GET(request: Request) {
     const user = await requireUser(request);
     const dbUser = await prisma.user.findUnique({
       where: { id: user.sub },
-      select: { onboardingCompletedAt: true },
+      select: { onboardingCompletedAt: true, seenGuides: true },
     });
     return NextResponse.json({
       id: user.sub,
@@ -15,6 +15,7 @@ export async function GET(request: Request) {
       name: user.name,
       role: user.role,
       onboardingCompletedAt: dbUser?.onboardingCompletedAt ?? null,
+      seenGuides: dbUser?.seenGuides ?? [],
     });
   } catch (error) {
     return handleApiError(error);

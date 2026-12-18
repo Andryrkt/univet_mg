@@ -26,7 +26,7 @@ import { StockTransfersPage } from "./pages/StockTransfersPage";
 import { CashSessionPage } from "./pages/CashSessionPage";
 import { ExpensesPage } from "./pages/ExpensesPage";
 import { ExpenseCategoriesPage } from "./pages/ExpenseCategoriesPage";
-import { HelpPage } from "./pages/HelpPage";
+import { GuidePage } from "./pages/GuidePage";
 
 function App() {
   return (
@@ -175,7 +175,9 @@ function App() {
             </ProtectedRoute>
           }
         />
-        <Route path="/aide" element={<HelpPage />} />
+        <Route path="/guide" element={<GuidePage />} />
+        {/* Ancienne adresse de la page Aide */}
+        <Route path="/aide" element={<Navigate to="/guide" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

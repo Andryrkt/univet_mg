@@ -48,6 +48,8 @@ model User {
   role                  Role      @default(SELLER)
   isActive              Boolean   @default(true)
   onboardingCompletedAt DateTime?
+  // Identifiants des guides de page déjà vus (lancement automatique à la première visite uniquement)
+  seenGuides            String[]  @default([])
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
 

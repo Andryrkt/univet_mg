@@ -10,6 +10,8 @@ type AuthContextValue = {
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   completeOnboarding: () => Promise<void>;
+  markGuideSeen: (guideId: string) => Promise<void>;
+  resetGuides: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -68,12 +70,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function completeOnboarding() {
-    const updated = await api.patch<User>("/users/me");
+    const updated = await api.patch<User>("/users/me", { completeOnboarding: true });
+    setUser(updated);
+  }
+
+  async function markGuideSeen(guideId: string) {
+    if (userRef.current?.seenGuides?.includes(guideId)) return;
+    // Mise à jour immédiate pour ne pas relancer le guide en attendant la réponse
+    setUser((prev) => (prev ? { ...prev, seenGuides: [...(prev.seenGuides ?? []), guideId] } : prev));
+    const updated = await api.patch<User>("/users/me", { seenGuide: guideId });
+    setUser(updated);
+  }
+
+  async function resetGuides() {
+    const updated = await api.patch<User>("/users/me", { resetGuides: true });
     setUser(updated);
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, sessionEnded, login, logout, completeOnboarding }}>
+    <AuthContext.Provider value={{ user, loading, sessionEnded, login, logout, completeOnboarding, markGuideSeen, resetGuides }}>
       {children}
     </AuthContext.Provider>
   );

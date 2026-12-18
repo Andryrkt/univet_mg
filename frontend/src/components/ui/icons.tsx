@@ -322,3 +322,12 @@ export function LogOutIcon({ className = "h-4 w-4" }: IconProps) {
     </svg>
   );
 }
+
+export function BookOpenIcon({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M12 6.5C10.5 5 8 4.5 3.5 4.5v14c4.5 0 7 .5 8.5 2 1.5-1.5 4-2 8.5-2v-14C16 4.5 13.5 5 12 6.5Z" />
+      <path d="M12 6.5v14" />
+    </svg>
+  );
+}

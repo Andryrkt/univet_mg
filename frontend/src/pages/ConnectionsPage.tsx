@@ -166,7 +166,7 @@ export function ConnectionsPage() {
 
       {error && <p className="rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
 
-      <section className="space-y-2">
+      <section data-tour="connections-online" className="space-y-2">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300">
           <span className="relative flex h-2.5 w-2.5">
             {onlineUserCount > 0 && (
@@ -219,7 +219,7 @@ export function ConnectionsPage() {
         </div>
       </section>
 
-      <section className="space-y-2">
+      <section data-tour="connections-history" className="space-y-2">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300">Historique des connexions</h2>
           <div className="w-64">

@@ -122,7 +122,7 @@ export function CategoriesPage() {
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100">Catégories</h1>
         {canWrite && (
-          <Button onClick={() => openCreate()}>
+          <Button data-tour="add" onClick={() => openCreate()}>
             <PlusIcon className="mr-1.5 h-4 w-4" />
             Ajouter
           </Button>
@@ -133,7 +133,7 @@ export function CategoriesPage() {
 
       {error && <p className="rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+      <div data-tour="table" className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
         <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-sm">
           <thead className="bg-slate-50 dark:bg-slate-950">
             <tr>
@@ -165,7 +165,7 @@ export function CategoriesPage() {
                   <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{c.description ?? ""}</td>
                   {canWrite && (
                     <td className="px-4 py-2">
-                      <div className="flex items-center justify-end gap-0.5">
+                      <div data-tour="row-actions" className="flex items-center justify-end gap-0.5">
                         <IconButton label="Ajouter une sous-catégorie" onClick={() => openCreate(c.id)}>
                           <PlusIcon />
                         </IconButton>

@@ -10,6 +10,7 @@ export type User = {
   isActive?: boolean;
   createdAt?: string;
   onboardingCompletedAt?: string | null;
+  seenGuides?: string[];
 };
 
 export type UserSession = {
