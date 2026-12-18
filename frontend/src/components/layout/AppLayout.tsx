@@ -10,16 +10,8 @@ import { ChangePasswordModal } from "../account/ChangePasswordModal";
 import { navGroups } from "../../lib/navigation";
 
 const SIDEBAR_STORAGE_KEY = "univet-sidebar-collapsed";
-const CLOSED_GROUPS_STORAGE_KEY = "univet-sidebar-closed-groups";
-
-function loadClosedGroups(): string[] {
-  try {
-    const value = JSON.parse(localStorage.getItem(CLOSED_GROUPS_STORAGE_KEY) ?? "[]");
-    return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
-  } catch {
-    return [];
-  }
-}
+// Ancienne clé : l'état des sections n'est plus mémorisé (toutes fermées au chargement)
+const LEGACY_CLOSED_GROUPS_STORAGE_KEY = "univet-sidebar-closed-groups";
 
 export function AppLayout() {
   const { user, logout } = useAuth();
@@ -27,7 +19,8 @@ export function AppLayout() {
   const { active: tourActive, pageGuide, start: startGuide } = useTour();
   const { pathname } = useLocation();
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(SIDEBAR_STORAGE_KEY) === "true");
-  const [closedGroups, setClosedGroups] = useState<string[]>(loadClosedGroups);
+  // Au premier affichage, toutes les sections sont fermées ; celle de la page courante est rouverte juste après
+  const [closedGroups, setClosedGroups] = useState<string[]>(() => navGroups.map((group) => group.label));
   const [passwordOpen, setPasswordOpen] = useState(false);
 
   useEffect(() => {
@@ -39,8 +32,8 @@ export function AppLayout() {
   }, [collapsed]);
 
   useEffect(() => {
-    localStorage.setItem(CLOSED_GROUPS_STORAGE_KEY, JSON.stringify(closedGroups));
-  }, [closedGroups]);
+    localStorage.removeItem(LEGACY_CLOSED_GROUPS_STORAGE_KEY);
+  }, []);
 
   // Rouvre la section de la page courante quand on y navigue (lien direct, bouton retour, etc.)
   useEffect(() => {
@@ -68,11 +61,11 @@ export function AppLayout() {
     <div className="flex min-h-screen bg-slate-50 dark:bg-slate-950">
       <aside
         data-tour="sidebar"
-        className={`shrink-0 overflow-y-auto border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 transition-[width] duration-200 ${
+        className={`sticky top-0 flex h-screen shrink-0 flex-col border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 transition-[width] duration-200 ${
           collapsed ? "w-16" : "w-64"
         }`}
       >
-        <div className="flex items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 px-3 py-4">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 px-3 py-4">
           {!collapsed && (
             <div className="min-w-0 px-1">
               <p className="truncate text-lg font-bold text-slate-900 dark:text-slate-100">{settings.name}</p>
@@ -92,7 +85,7 @@ export function AppLayout() {
             {collapsed ? <ChevronRightIcon className="h-5 w-5" /> : <ChevronLeftIcon className="h-5 w-5" />}
           </button>
         </div>
-        <nav className="flex flex-col gap-4 p-3">
+        <nav className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3 [scrollbar-width:thin]">
           {groups.map((group) => {
             // Menu réduit (icônes seules) ou visite guidée : toutes les sections restent dépliées
             const open = collapsed || tourActive || !closedGroups.includes(group.label);
