@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../lib/api";
-import type { Client, Location, Product } from "../lib/types";
+import type { CashSession, Client, Location, Product } from "../lib/types";
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 import { AmountInput } from "../components/ui/AmountInput";
@@ -74,6 +74,8 @@ export function SalesPage() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
+  // Caisse ouverte à l'emplacement choisi : null = vérification en cours.
+  const [cashOpen, setCashOpen] = useState<boolean | null>(null);
 
   const [clientModalOpen, setClientModalOpen] = useState(false);
   const [clientForm, setClientForm] = useState(emptyClientForm);
@@ -98,7 +100,29 @@ export function SalesPage() {
       .finally(() => setLoading(false));
   }, []);
 
+  useEffect(() => {
+    if (!locationId) {
+      setCashOpen(null);
+      return;
+    }
+    let cancelled = false;
+    setCashOpen(null);
+    api
+      .get<CashSession[]>(`/cash-sessions?locationId=${encodeURIComponent(locationId)}&status=open`)
+      .then((sessions) => {
+        if (!cancelled) setCashOpen(sessions.length > 0);
+      })
+      .catch(() => {
+        // En cas d'erreur, on laisse vendre : l'API refusera de toute façon si la caisse est fermée.
+        if (!cancelled) setCashOpen(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [locationId]);
+
   const options = buildSellOptions(products, locationId);
+  const locationName = locations.find((l) => l.id === locationId)?.name;
 
   function changeLocation(newLocationId: string) {
     setLocationId(newLocationId);
@@ -206,7 +230,7 @@ export function SalesPage() {
       <div className="space-y-4 lg:col-span-2">
         <div className="flex items-center gap-1.5">
           <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100">Point de vente</h1>
-          <HelpTooltip text="Choisissez l'emplacement, ajoutez des produits au panier, sélectionnez le client puis le mode de paiement. Le stock affiché est celui de l'emplacement choisi." />
+          <HelpTooltip text="Choisissez l'emplacement (sa caisse doit être ouverte), ajoutez des produits au panier, sélectionnez le client puis le mode de paiement. Le stock affiché est celui de l'emplacement choisi." />
         </div>
         <div data-tour="sale-location">
           <Select
@@ -228,6 +252,20 @@ export function SalesPage() {
             ))}
           </Select>
         </div>
+        {cashOpen === false && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+            <span>
+              La caisse n'est pas ouverte{locationName ? ` pour « ${locationName} »` : ""}. Ouvrez-la avec le fond de caisse avant
+              de vendre.
+            </span>
+            <Link
+              to="/caisse"
+              className="rounded-lg bg-amber-600 px-3 py-1.5 font-medium text-white hover:bg-amber-700 dark:bg-amber-500 dark:text-slate-950 dark:hover:bg-amber-400"
+            >
+              Ouvrir la caisse
+            </Link>
+          </div>
+        )}
         <div data-tour="sale-product">
           <Select
             label={
@@ -238,7 +276,7 @@ export function SalesPage() {
             }
             value=""
             onChange={(e) => addOption(e.target.value)}
-            disabled={!locationId}
+            disabled={!locationId || cashOpen !== true}
           >
             <option value="">Ajouter un produit…</option>
             {options.map((o) => (
@@ -425,7 +463,7 @@ export function SalesPage() {
           </div>
 
           {error && <p className="rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
-          <Button className="w-full" onClick={handleSubmit} disabled={saving || !clientId || !locationId || cart.length === 0}>
+          <Button className="w-full" onClick={handleSubmit} disabled={saving || !clientId || !locationId || cart.length === 0 || cashOpen !== true}>
             {saving ? "Validation…" : "Valider la vente"}
           </Button>
         </div>

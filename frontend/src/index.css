@@ -1,3 +1,11 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Couleur de texte par défaut suivant le thème : tout texte sans couleur
+   explicite (fenêtres, listes…) reste lisible en mode sombre. */
+@layer base {
+  body {
+    @apply text-slate-900 dark:text-slate-100;
+  }
+}

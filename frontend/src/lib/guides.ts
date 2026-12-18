@@ -323,7 +323,7 @@ export const guides: Guide[] = [
       {
         target: "sale-location",
         title: "1. L'emplacement",
-        text: "D'où part la marchandise. Le stock affiché dépend de ce choix ; changer d'emplacement vide le panier.",
+        text: "D'où part la marchandise. Le stock affiché dépend de ce choix ; changer d'emplacement vide le panier. La caisse de cet emplacement doit être ouverte : sinon, un bandeau propose de l'ouvrir.",
       },
       {
         target: "sale-product",
@@ -365,7 +365,7 @@ export const guides: Guide[] = [
     title: "Caisse",
     summary: "Ouvrir la caisse avec un fond de départ, la clôturer en fin de service et contrôler l'écart.",
     steps: [
-      { title: "Caisse", text: "Une caisse par emplacement : ouverte en début de service, clôturée en fin de service." },
+      { title: "Caisse", text: "Une caisse par emplacement : ouverte en début de service, clôturée en fin de service. Aucune vente ni aucun encaissement n'est possible caisse fermée." },
       { target: "cash-location", title: "L'emplacement", text: "Choisissez la caisse de quel emplacement vous gérez." },
       {
         target: "cash-form",
