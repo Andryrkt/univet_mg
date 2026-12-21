@@ -10,7 +10,8 @@ export const guideTasks: GuideTask[] = [
     content: [
       "La caisse de l'emplacement doit être ouverte (voir « Ouvrir et clôturer la caisse »). Sinon, un bandeau « Ouvrir la caisse » s'affiche et la vente est bloquée.",
       "Allez dans « Point de vente », choisissez l'emplacement puis ajoutez les produits au panier (cherchez par nom, l'unité de vente — pièce, boîte… — est indiquée entre parenthèses).",
-      "Choisissez le client. S'il n'existe pas encore, cliquez sur « + Nouveau client » sans quitter la vente.",
+      "Le client est « Client de passage » par défaut : pas besoin de créer une fiche pour un achat ponctuel. Une vente au client de passage doit être payée intégralement.",
+      "Pour une vente à crédit ou partielle, ou pour suivre les achats d'un client, choisissez-le. S'il n'existe pas encore, cliquez sur « + Nouveau client » sans quitter la vente.",
       "Choisissez comment le client paie : Payé intégralement, Paiement partiel (le reste reste dû), ou à crédit s'il n'a pas de quoi payer maintenant.",
       "En paiement intégral en espèces, indiquez le montant reçu si le client vous donne plus que le total : le rendu à remettre s'affiche automatiquement.",
       "Cliquez sur « Valider la vente ». Vous êtes redirigé vers l'historique où vous pouvez imprimer la facture ou le ticket de caisse.",

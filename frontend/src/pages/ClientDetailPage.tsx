@@ -7,6 +7,7 @@ import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 import { Modal } from "../components/ui/Modal";
 import { PlusIcon } from "../components/ui/icons";
+import { isWalkInClient } from "../lib/clients";
 
 const emptyForm = { name: "", species: "", breed: "", notes: "" };
 
@@ -60,6 +61,12 @@ export function ClientDetailPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100">{client.name}</h1>
+        {isWalkInClient(client.id) && (
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            Client générique pour les ventes au comptoir sans fiche client, toujours payées intégralement. Seules les 50
+            dernières ventes sont affichées ici ; l'historique complet est dans « Historique des ventes ».
+          </p>
+        )}
         <p className="text-sm text-slate-500 dark:text-slate-400">
           {client.phone}
           {client.email ? ` · ${client.email}` : ""}
@@ -72,10 +79,12 @@ export function ClientDetailPage() {
       <div data-tour="client-animals" className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="font-semibold text-slate-900 dark:text-slate-100">Animaux</h2>
-          <Button onClick={() => setModalOpen(true)}>
-            <PlusIcon className="mr-1.5 h-4 w-4" />
-            Ajouter un animal
-          </Button>
+          {!isWalkInClient(client.id) && (
+            <Button onClick={() => setModalOpen(true)}>
+              <PlusIcon className="mr-1.5 h-4 w-4" />
+              Ajouter un animal
+            </Button>
+          )}
         </div>
         {client.animals.length === 0 ? (
           <p className="text-sm text-slate-400 dark:text-slate-500">Aucun animal enregistré.</p>
