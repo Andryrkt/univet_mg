@@ -82,7 +82,11 @@ export async function GET(request: Request) {
       const paid = Number(String(sale.amountPaid));
       const methods = Array.from(new Set(sale.payments.map((p) => METHOD_LABELS[p.method]))).join(", ");
       const items = sale.items
-        .map((item) => `${item.quantity} ${item.unitLabel} ${item.product.name}`)
+        .map(
+          (item) =>
+            `${item.quantity} ${item.unitLabel} ${item.product.name}` +
+            (item.returnedQuantity > 0 ? ` (${item.returnedQuantity} retourné${item.returnedQuantity > 1 ? "s" : ""})` : ""),
+        )
         .join(", ");
       lines.push(
         [

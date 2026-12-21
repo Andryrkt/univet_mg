@@ -16,6 +16,7 @@ const typeLabel: Record<StockMovement["type"], string> = {
   TRANSFER_OUT: "Transfert (sortie)",
   TRANSFER_IN: "Transfert (entrée)",
   SALE_CANCELLATION: "Annulation de vente",
+  SALE_RETURN: "Retour client",
 };
 
 export function StockMovementsPage() {

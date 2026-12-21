@@ -172,7 +172,7 @@ export async function GET(request: Request) {
         FROM "StockMovement" m
         JOIN "Sale" s ON s."id" = m."referenceId"
         JOIN "Product" p ON p."id" = m."productId"
-        WHERE m."type" = 'SALE' AND m."referenceType" = 'Sale'
+        WHERE m."type" IN ('SALE', 'SALE_RETURN') AND m."referenceType" = 'Sale'
           AND s."cancelledAt" IS NULL AND s."createdAt" >= ${range.gte} AND s."createdAt" < ${range.lt} ${saleLocationSql}`;
       const revenue = toNumber(salesToday._sum.totalAmount);
       const costOfGoods = Number(String(cost?.cost ?? 0));

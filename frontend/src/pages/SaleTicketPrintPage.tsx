@@ -37,7 +37,8 @@ export function SaleTicketPrintPage() {
 
   const reference = sale.id.slice(-8).toUpperCase();
   const remaining = Number(sale.totalAmount) - Number(sale.amountPaid);
-  const lastPayment = sale.payments[sale.payments.length - 1];
+  // Dernier encaissement (un remboursement de retour est un paiement négatif).
+  const lastPayment = [...sale.payments].reverse().find((p) => Number(p.amount) > 0);
   const change = lastPayment?.cashReceived ? Number(lastPayment.cashReceived) - Number(lastPayment.amount) : 0;
 
   return (
@@ -74,7 +75,10 @@ export function SaleTicketPrintPage() {
 
         {sale.items.map((item) => (
           <div key={item.id} className="mb-1">
-            <p>{item.product.name}</p>
+            <p>
+              {item.product.name}
+              {item.returnedQuantity > 0 ? ` (${item.returnedQuantity} retourné${item.returnedQuantity > 1 ? "s" : ""})` : ""}
+            </p>
             <div className="flex justify-between">
               <span>
                 {item.quantity} {item.unitLabel} x {formatAmount(item.unitPrice)}

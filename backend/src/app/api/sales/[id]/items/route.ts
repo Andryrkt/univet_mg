@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { saleDetailInclude } from "@/lib/sale-include";
 import { requireRole, ApiError, handleApiError } from "@/lib/api-helpers";
 import { consumeBatchesFefo, getExpiredQuantity } from "@/lib/stock-batches";
 import { requireOpenCashSession } from "@/lib/open-cash-session";
@@ -40,6 +41,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
         unitLabel: string;
         unitPrice: Prisma.Decimal;
         subtotal: Prisma.Decimal;
+        baseQuantity: number;
       }[] = [];
       const stockUpdates: { productId: string; baseQuantity: number }[] = [];
 
@@ -85,7 +87,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
 
         const subtotal = unitPrice.mul(item.quantity);
         addedAmount = addedAmount.add(subtotal);
-        saleItemsData.push({ productId: item.productId, quantity: item.quantity, unitLabel, unitPrice, subtotal });
+        saleItemsData.push({ productId: item.productId, quantity: item.quantity, unitLabel, unitPrice, subtotal, baseQuantity });
         stockUpdates.push({ productId: item.productId, baseQuantity });
       }
 
@@ -138,14 +140,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
               }
             : undefined,
         },
-        include: {
-          client: true,
-          seller: { select: { id: true, name: true } },
-          location: true,
-          items: { include: { product: true } },
-          payments: { include: { createdBy: { select: { id: true, name: true } } }, orderBy: { createdAt: "asc" } },
-          cancelledBy: { select: { id: true, name: true } },
-        },
+        include: saleDetailInclude,
       });
 
       for (const update of stockUpdates) {

@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { saleDetailInclude } from "@/lib/sale-include";
 import { requireRole, ApiError, handleApiError } from "@/lib/api-helpers";
-import { restoreBatch } from "@/lib/stock-batches";
+import { cancelSaleStock } from "@/lib/sale-stock";
 
 export async function POST(request: Request, { params }: { params: { id: string } }) {
   try {
@@ -17,31 +18,8 @@ export async function POST(request: Request, { params }: { params: { id: string 
         throw new ApiError(400, "Cette vente est déjà annulée");
       }
 
-      const movements = await tx.stockMovement.findMany({
-        where: { referenceType: "Sale", referenceId: existing.id, type: "SALE" },
-      });
-
-      for (const m of movements) {
-        await tx.productStock.update({
-          where: { productId_locationId: { productId: m.productId, locationId: m.locationId } },
-          data: { quantity: { increment: -m.quantity } },
-        });
-        if (m.productBatchId) {
-          await restoreBatch(tx, m.productBatchId, -m.quantity);
-        }
-        await tx.stockMovement.create({
-          data: {
-            productId: m.productId,
-            locationId: m.locationId,
-            type: "SALE_CANCELLATION",
-            quantity: -m.quantity,
-            referenceType: "Sale",
-            referenceId: existing.id,
-            productBatchId: m.productBatchId,
-            createdById: user.sub,
-          },
-        });
-      }
+      // Stock remis, retours partiels déjà faits déduits.
+      await cancelSaleStock(tx, { saleId: existing.id, userId: user.sub });
 
       return tx.sale.update({
         where: { id: params.id },
@@ -50,14 +28,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
           cancelledById: user.sub,
           cancelReason: body.reason || null,
         },
-        include: {
-          client: true,
-          seller: { select: { id: true, name: true } },
-          location: true,
-          items: { include: { product: true } },
-          payments: { include: { createdBy: { select: { id: true, name: true } } }, orderBy: { createdAt: "asc" } },
-          cancelledBy: { select: { id: true, name: true } },
-        },
+        include: saleDetailInclude,
       });
     }, { timeout: 15000 });
 

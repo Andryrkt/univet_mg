@@ -36,6 +36,15 @@ export const guideTasks: GuideTask[] = [
     ],
   },
   {
+    id: "retour",
+    title: "Reprendre une partie des produits (retour)",
+    content: [
+      "Réservé aux Admins et Modérateurs. Dans le détail d'une vente (Historique des ventes), cliquez sur « Retour de produits » et indiquez la quantité reprise pour chaque produit.",
+      "Le stock est remis dans les lots d'où il était sorti et le total de la vente baisse. Si le client avait déjà payé plus que le nouveau total, l'écran affiche le montant à lui rembourser (espèces ou autre) : la caisse de l'emplacement doit être ouverte, et le remboursement est déduit des espèces attendues à la clôture. Sinon, son reste dû diminue simplement.",
+      "Si le client rapporte tout, annulez plutôt la vente. Chaque retour reste visible dans le détail de la vente (date, auteur, produits, montant remboursé, motif) et dans « Mouvements de stock » (type « Retour client »).",
+    ],
+  },
+  {
     id: "stock",
     title: "Gérer le stock d'un produit",
     content: [

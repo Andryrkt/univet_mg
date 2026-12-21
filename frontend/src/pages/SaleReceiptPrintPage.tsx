@@ -37,7 +37,8 @@ export function SaleReceiptPrintPage() {
 
   const reference = sale.id.slice(-8).toUpperCase();
   const remaining = Number(sale.totalAmount) - Number(sale.amountPaid);
-  const lastPayment = sale.payments[sale.payments.length - 1];
+  // Dernier encaissement (un remboursement de retour est un paiement négatif).
+  const lastPayment = [...sale.payments].reverse().find((p) => Number(p.amount) > 0);
   const change = lastPayment?.cashReceived ? Number(lastPayment.cashReceived) - Number(lastPayment.amount) : 0;
 
   return (
@@ -97,7 +98,14 @@ export function SaleReceiptPrintPage() {
           <tbody>
             {sale.items.map((item) => (
               <tr key={item.id} className="border-b border-slate-200">
-                <td className="py-2 text-slate-700">{item.product.name}</td>
+                <td className="py-2 text-slate-700">
+                  {item.product.name}
+                  {item.returnedQuantity > 0 && (
+                    <span className="block text-xs text-slate-500">
+                      {item.returnedQuantity} {item.unitLabel} retourné{item.returnedQuantity > 1 ? "s" : ""}
+                    </span>
+                  )}
+                </td>
                 <td className="py-2 text-right text-slate-700">
                   {item.quantity} {item.unitLabel}
                 </td>
