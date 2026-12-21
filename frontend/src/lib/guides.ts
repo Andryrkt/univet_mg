@@ -99,6 +99,11 @@ export const guides: Guide[] = [
         text: "C'est la page d'accueil : un coup d'œil chaque matin suffit pour savoir ce qui demande votre attention.",
       },
       {
+        target: "dashboard-location",
+        title: "Filtrer par emplacement",
+        text: "Choisissez un emplacement pour n'afficher que ses chiffres : ventes, encaissé, dépenses, bénéfice, courbe, produits les plus vendus, caisse, créances et alertes de stock. « Tous les emplacements » additionne tout. Le choix est mémorisé sur cet ordinateur.",
+      },
+      {
         target: "dashboard-stats",
         title: "Les chiffres du jour",
         text: "Ventes du jour et chiffre d'affaires (ventes annulées non comptées), encaissé du jour par moyen de paiement, dépenses du jour et nombre de produits actifs. Le chiffre d'affaires compte toutes les ventes, même à crédit ; l'encaissé ne compte que l'argent reçu. Admin et Modérateur voient aussi le bénéfice du jour : ventes − coût d'achat des produits vendus − dépenses. Tout se remet à zéro chaque jour.",
