@@ -64,6 +64,7 @@ export function ExpensesPage() {
   const [allLocations, setAllLocations] = useState<Location[]>([]);
   const [authors, setAuthors] = useState<{ id: string; name: string }[]>([]);
   const [totals, setTotals] = useState<ExpenseTotals | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   const hasFilters = Boolean(search || dateFrom || dateTo || categoryFilter || locationFilter || methodFilter || authorFilter);
 
@@ -77,8 +78,9 @@ export function ExpensesPage() {
     setAuthorFilter("");
   }
 
-  async function loadExpenses() {
-    const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) });
+  // Filtres actifs, communs à la liste et à l'export CSV.
+  function filterParams(): URLSearchParams {
+    const params = new URLSearchParams();
     if (debouncedSearch) params.set("search", debouncedSearch);
     if (dateFrom) params.set("from", dateFrom);
     if (dateTo) params.set("to", dateTo);
@@ -87,6 +89,26 @@ export function ExpensesPage() {
     if (locationFilter) params.set("locationId", locationFilter);
     if (methodFilter) params.set("method", methodFilter);
     if (authorFilter) params.set("authorId", authorFilter);
+    return params;
+  }
+
+  async function handleExport() {
+    setExporting(true);
+    setError(null);
+    try {
+      const day = new Date(Date.now() - new Date().getTimezoneOffset() * 60 * 1000).toISOString().slice(0, 10);
+      await api.download(`/expenses/export?${filterParams().toString()}`, `depenses-${day}.csv`);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Erreur lors de l'export");
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  async function loadExpenses() {
+    const params = filterParams();
+    params.set("page", String(page));
+    params.set("pageSize", String(PAGE_SIZE));
     const data = await api.get<Paginated<Expense> & { totals?: ExpenseTotals }>(`/expenses?${params.toString()}`);
     setExpenses(data.items);
     setTotal(data.total);
@@ -256,9 +278,21 @@ export function ExpensesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-1.5">
-        <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100">Dépenses</h1>
-        <HelpTooltip text="Enregistrez chaque sortie d'argent du cabinet. Une dépense en espèces est automatiquement déduite du montant théorique de la caisse à sa prochaine clôture ; une dépense par un autre moyen (virement, Mvola…) est seulement enregistrée pour le suivi comptable." />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-1.5">
+          <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100">Dépenses</h1>
+          <HelpTooltip text="Enregistrez chaque sortie d'argent du cabinet. Une dépense en espèces est automatiquement déduite du montant théorique de la caisse à sa prochaine clôture ; une dépense par un autre moyen (virement, Mvola…) est seulement enregistrée pour le suivi comptable." />
+        </div>
+        <Button
+          type="button"
+          variant="secondary"
+          data-tour="expense-export"
+          onClick={handleExport}
+          disabled={exporting || total === 0}
+          title="Télécharge toutes les dépenses de la sélection (toutes les pages), ouvrable dans Excel ou LibreOffice"
+        >
+          {exporting ? "Export…" : "Exporter (CSV)"}
+        </Button>
       </div>
 
       {error && <p className="rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{error}</p>}

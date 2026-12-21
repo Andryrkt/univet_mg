@@ -639,6 +639,11 @@ export const guides: Guide[] = [
         text: "Nombre de dépenses et montants (total, espèces, autre) de toute la sélection, toutes pages confondues. Les dépenses annulées sont signalées à part et ne comptent pas dans les montants.",
       },
       {
+        target: "expense-export",
+        title: "Exporter (CSV)",
+        text: "Télécharge les dépenses de la sélection (mêmes filtres, toutes les pages) dans un fichier ouvrable avec Excel ou LibreOffice. Les dépenses annulées y figurent avec la mention « Annulée », le motif et l'auteur de l'annulation.",
+      },
+      {
         target: "table",
         title: "Historique",
         text: "Toutes les dépenses enregistrées. « Annuler » retire une dépense saisie par erreur (motif obligatoire) : elle reste visible, barrée, mais ne compte plus. Un vendeur peut annuler ses propres dépenses le jour même, tant que la caisse n'est pas clôturée ; Admin et Modérateur, toujours.",
