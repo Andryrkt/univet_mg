@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState, type FormEvent } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import type { Product, Category, Unit, Location } from "../lib/types";
@@ -19,6 +19,9 @@ import {
 } from "../lib/product-filters";
 import { generateCategoryCode } from "../lib/categoryCode";
 import { formatAmount } from "../lib/format";
+import type { ActivePromotion } from "../lib/pricing";
+import { discountSourceClass } from "../lib/pricing";
+import { productPromotions, promoBadgeText, promoTooltip } from "../lib/product-promos";
 import { computeMargin, formatPercent, sellUnitMargin, type Margin } from "../lib/margin";
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
@@ -33,6 +36,22 @@ import { useClientPagination } from "../hooks/useClientPagination";
 import { TableContainer } from "../components/ui/TableContainer";
 import { Pagination } from "../components/ui/Pagination";
 import { expiredQuantity, formatExpiryDate, isExpired } from "../lib/expiry";
+
+// Badge « Promo » : détail des offres au survol ; lien vers Promotions pour Admin/Modérateur.
+function PromoBadge({ lines, linkToPromotions }: { lines: ReturnType<typeof productPromotions>; linkToPromotions: boolean }) {
+  if (lines.length === 0) return null;
+  const className = `ml-2 whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-medium ${discountSourceClass.PROMOTION}`;
+  const title = promoTooltip(lines);
+  return linkToPromotions ? (
+    <Link data-tour="promo-badge" to="/promotions" title={title} className={`${className} hover:underline`}>
+      {promoBadgeText(lines)}
+    </Link>
+  ) : (
+    <span data-tour="promo-badge" title={title} className={className}>
+      {promoBadgeText(lines)}
+    </span>
+  );
+}
 
 // Marge en Ar et en % ; rouge si nulle ou négative, ambre si le prix d'achat manque.
 function MarginValue({ margin }: { margin: Margin | null }) {
@@ -168,6 +187,8 @@ export function ProductsPage() {
   const [sortKey, setSortKey] = useState<SortKey>("name");
   const [sortDir, setSortDir] = useState<SortDir>("asc");
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [promotions, setPromotions] = useState<ActivePromotion[]>([]);
+  const [promoOnly, setPromoOnly] = useState(false);
   const { settings } = useSettings();
   const [searchParams, setSearchParams] = useSearchParams();
   // Produit mis en évidence après un lien depuis le tableau de bord.
@@ -196,6 +217,11 @@ export function ProductsPage() {
       setCategories(c);
       setUnits(u);
       setLocations(l.filter((loc) => loc.isActive));
+      // Badges promo : un échec ne bloque pas la page.
+      api
+        .get<ActivePromotion[]>(`/promotions/active?tous=1&tzOffset=${new Date().getTimezoneOffset()}`)
+        .then(setPromotions)
+        .catch(() => setPromotions([]));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Erreur de chargement");
     } finally {
@@ -328,6 +354,7 @@ export function ProductsPage() {
       setLocationFilter("");
       setStockStateFilter("");
       setActiveFilter("all");
+      setPromoOnly(false);
       setSearch(product.name);
       setHighlightId(product.id);
       if (searchParams.get("ajuster") === "1" && canWrite) {
@@ -450,9 +477,12 @@ export function ProductsPage() {
   const categoryIds = categoryFilter
     ? new Set([categoryFilter, ...collectCategoryDescendantIds(categories, categoryFilter)])
     : null;
+  const promoProductIds = new Set(
+    promotions.filter((pr) => !locationFilter || pr.locationId === null || pr.locationId === locationFilter).map((pr) => pr.productId)
+  );
   const filteredProducts = sortProducts(
     filterProducts(
-      products,
+      promoOnly ? products.filter((p) => promoProductIds.has(p.id)) : products,
       { search, categoryIds, locationId: locationFilter, stockState: stockStateFilter, active: activeFilter },
       settings?.expiryAlertDays ?? 90
     ),
@@ -460,7 +490,9 @@ export function ProductsPage() {
     sortDir,
     locationFilter
   );
-  const hasFilters = Boolean(search || categoryFilter || locationFilter || stockStateFilter || activeFilter !== "all");
+  const hasFilters = Boolean(
+    search || categoryFilter || locationFilter || stockStateFilter || activeFilter !== "all" || promoOnly
+  );
   const locationName = locations.find((l) => l.id === locationFilter)?.name;
 
   function resetFilters() {
@@ -469,6 +501,7 @@ export function ProductsPage() {
     setLocationFilter("");
     setStockStateFilter("");
     setActiveFilter("all");
+    setPromoOnly(false);
   }
 
   function toggleSort(key: SortKey) {
@@ -509,7 +542,7 @@ export function ProductsPage() {
 
   const { page, setPage, total, totalPages, pageItems: pagedProducts } = useClientPagination(
     filteredProducts,
-    `${search}|${categoryFilter}|${locationFilter}|${stockStateFilter}|${activeFilter}|${sortKey}|${sortDir}`
+    `${search}|${categoryFilter}|${locationFilter}|${stockStateFilter}|${activeFilter}|${promoOnly}|${sortKey}|${sortDir}`
   );
 
   if (loading) return <p className="text-slate-400 dark:text-slate-500">Chargement…</p>;
@@ -586,6 +619,15 @@ export function ProductsPage() {
             <option value="active">Actifs</option>
             <option value="inactive">Désactivés</option>
           </select>
+        </label>
+        <label className="flex items-center gap-2 pb-2 text-sm text-slate-700 dark:text-slate-300">
+          <input
+            type="checkbox"
+            checked={promoOnly}
+            onChange={(e) => setPromoOnly(e.target.checked)}
+            className="h-4 w-4 rounded border-slate-300 dark:border-slate-700"
+          />
+          En promotion
         </label>
         {hasFilters && (
           <button
@@ -667,6 +709,7 @@ export function ProductsPage() {
                       {expiredQuantity(p)} périmé{expiredQuantity(p) > 1 ? "s" : ""}
                     </span>
                   )}
+                  <PromoBadge lines={productPromotions(p, promotions, locationFilter)} linkToPromotions={canWrite} />
                 </td>
                 <td className="px-4 py-2 text-slate-700 dark:text-slate-300">
                   <span className="rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 font-mono text-xs font-medium text-slate-600 dark:text-slate-400">

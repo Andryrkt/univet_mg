@@ -10,6 +10,10 @@ export type ActivePromotionItem = {
   percent: Prisma.Decimal | null;
   price: Prisma.Decimal | null;
   promotionName: string;
+  promotionId: string;
+  locationId: string | null;
+  locationName: string | null;
+  endsAt: Date;
 };
 
 export type PricingContext = {
@@ -26,16 +30,17 @@ export function promotionDayKey(date: Date): string {
 
 // Produits en promotion aujourd'hui (jour local du navigateur) à cet
 // emplacement : promotions actives sur cet emplacement ou sur tous.
-export async function loadActivePromotionItems(db: Db, locationId: string, tzOffset: number): Promise<ActivePromotionItem[]> {
+// locationId null : promotions du jour de tous les emplacements (page Produits).
+export async function loadActivePromotionItems(db: Db, locationId: string | null, tzOffset: number): Promise<ActivePromotionItem[]> {
   const today = new Date(`${localDayKey(new Date(), tzOffset)}T00:00:00.000Z`);
   const promotions = await db.promotion.findMany({
     where: {
       isActive: true,
       startsAt: { lte: today },
       endsAt: { gte: today },
-      OR: [{ locationId: null }, { locationId }],
+      ...(locationId === null ? {} : { OR: [{ locationId: null }, { locationId }] }),
     },
-    include: { items: true },
+    include: { items: true, location: { select: { name: true } } },
   });
   return promotions.flatMap((promo) =>
     promo.items.map((item) => ({
@@ -44,6 +49,10 @@ export async function loadActivePromotionItems(db: Db, locationId: string, tzOff
       percent: item.percent,
       price: item.price,
       promotionName: promo.name,
+      promotionId: promo.id,
+      locationId: promo.locationId,
+      locationName: promo.location?.name ?? null,
+      endsAt: promo.endsAt,
     }))
   );
 }
