@@ -69,6 +69,7 @@ export async function GET(request: Request) {
       "Emplacement",
       "Vendeur",
       "Statut",
+      "Remise (Ar)",
       "Montant total (Ar)",
       "Payé (Ar)",
       "Reste dû (Ar)",
@@ -99,6 +100,7 @@ export async function GET(request: Request) {
           text(sale.location.name),
           text(sale.seller.name),
           text(sale.cancelledAt ? "Annulée" : STATUS_LABELS[sale.paymentStatus]),
+          amount(sale.discountAmount),
           amount(total),
           amount(paid),
           // Une vente annulée ne laisse rien à payer.

@@ -69,7 +69,15 @@ export async function POST(request: Request, { params }: { params: { id: string 
         throw new ApiError(400, "Le client rapporte tous les produits : annulez la vente plutôt que de faire un retour");
       }
 
-      const newTotal = existing.totalAmount.sub(returnedAmount);
+      // Remise de la vente répartie au prorata : les produits rapportés ne sont
+      // crédités que de ce que le client a réellement payé pour eux (arrondi à
+      // l'ariary), et la remise restante suit les produits gardés.
+      const itemsTotal = existing.items.reduce((sum, i) => sum.add(i.subtotal), new Prisma.Decimal(0));
+      const discountShare = itemsTotal.greaterThan(0)
+        ? Prisma.Decimal.min(existing.discountAmount.mul(returnedAmount).div(itemsTotal).toDecimalPlaces(0), existing.discountAmount)
+        : new Prisma.Decimal(0);
+      const creditedAmount = returnedAmount.sub(discountShare);
+      const newTotal = existing.totalAmount.sub(creditedAmount);
       const refund = Prisma.Decimal.max(existing.amountPaid.sub(newTotal), 0);
       if (refund.greaterThan(0)) {
         await requireOpenCashSession(tx, existing.locationId);
@@ -105,7 +113,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
       await tx.saleReturn.create({
         data: {
           saleId: existing.id,
-          amount: returnedAmount,
+          amount: creditedAmount,
           refundAmount: refund,
           refundMethod: refund.greaterThan(0) ? refundMethod : null,
           reason,
@@ -118,6 +126,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
         where: { id: existing.id },
         data: {
           totalAmount: newTotal,
+          discountAmount: existing.discountAmount.sub(discountShare),
           amountPaid: newAmountPaid,
           paymentStatus,
           payments: refund.greaterThan(0)

@@ -326,7 +326,15 @@ export function SalesHistoryPage() {
         .map((item) => ({ item, quantity: Math.min(Math.max(Math.floor(Number(returnQuantities[item.id]) || 0), 0), item.quantity) }))
         .filter((l) => l.quantity > 0)
     : [];
-  const returnAmount = returnLines.reduce((sum, l) => sum + Number(l.item.unitPrice) * l.quantity, 0);
+  const returnGross = returnLines.reduce((sum, l) => sum + Number(l.item.unitPrice) * l.quantity, 0);
+  // Remise répartie au prorata, comme le serveur : les produits rapportés ne
+  // sont crédités que de ce que le client a réellement payé pour eux.
+  const returnItemsTotal = selected ? selected.items.reduce((sum, i) => sum + Number(i.subtotal), 0) : 0;
+  const returnDiscountShare =
+    selected && returnItemsTotal > 0
+      ? Math.min(Math.round((Number(selected.discountAmount) * returnGross) / returnItemsTotal), Number(selected.discountAmount))
+      : 0;
+  const returnAmount = returnGross - returnDiscountShare;
   const returnNewTotal = selected ? Number(selected.totalAmount) - returnAmount : 0;
   const returnRefund = selected ? Math.max(0, Number(selected.amountPaid) - returnNewTotal) : 0;
   const returnKeepsSomething = selected
@@ -628,6 +636,14 @@ export function SalesHistoryPage() {
                 </li>
               ))}
             </ul>
+            {Number(selected.discountAmount) > 0 && (
+              <div className="flex items-center justify-between text-sm text-slate-600 dark:text-slate-400">
+                <span>
+                  Remise{selected.discountReason ? ` — ${selected.discountReason}` : ""}
+                </span>
+                <span>− {formatAmount(selected.discountAmount)} Ar</span>
+              </div>
+            )}
             <div className="flex items-center justify-between border-t border-slate-200 dark:border-slate-800 pt-2 font-semibold text-slate-900 dark:text-slate-100">
               <span>Total</span>
               <span>{formatAmount(selected.totalAmount)} Ar</span>
@@ -914,10 +930,10 @@ export function SalesHistoryPage() {
                           </li>
                         ))}
                     </ul>
-                    {returnAmount > 0 && (
+                    {returnGross > 0 && (
                       <div className="space-y-1 rounded-lg bg-slate-50 dark:bg-slate-950 p-2 text-sm text-slate-700 dark:text-slate-300">
                         <p className="flex justify-between">
-                          <span>Valeur reprise</span>
+                          <span>Valeur reprise{returnDiscountShare > 0 ? " (remise déduite)" : ""}</span>
                           <span>{formatAmount(returnAmount)} Ar</span>
                         </p>
                         <p className="flex justify-between">
@@ -966,7 +982,7 @@ export function SalesHistoryPage() {
                       >
                         Fermer
                       </Button>
-                      <Button type="submit" className="flex-1" disabled={returnSaving || returnAmount <= 0 || !returnKeepsSomething}>
+                      <Button type="submit" className="flex-1" disabled={returnSaving || returnGross <= 0 || !returnKeepsSomething}>
                         {returnSaving ? "Enregistrement…" : "Enregistrer le retour"}
                       </Button>
                     </div>

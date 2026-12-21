@@ -139,6 +139,21 @@ export async function POST(request: Request) {
         stockUpdates.push({ productId: item.productId, baseQuantity });
       }
 
+      // Remise en Ar sur l'ensemble de la vente (geste commercial…), au plus
+      // la somme des lignes.
+      const itemsTotal = totalAmount;
+      const rawDiscount = body.discountAmount === undefined || body.discountAmount === null || body.discountAmount === "" ? 0 : Number(body.discountAmount);
+      if (!Number.isFinite(rawDiscount) || rawDiscount < 0) {
+        throw new ApiError(400, "La remise doit être un montant positif ou nul");
+      }
+      const discountAmount = new Prisma.Decimal(rawDiscount).toDecimalPlaces(2);
+      if (discountAmount.greaterThan(itemsTotal)) {
+        throw new ApiError(400, `La remise ne peut pas dépasser le montant des produits (${itemsTotal.toString()} Ar)`);
+      }
+      const discountReason =
+        discountAmount.greaterThan(0) && typeof body.discountReason === "string" && body.discountReason.trim() ? body.discountReason.trim() : null;
+      totalAmount = itemsTotal.sub(discountAmount);
+
       const amountPaid: Prisma.Decimal =
         body.amountPaid === undefined || body.amountPaid === null
           ? totalAmount
@@ -172,6 +187,8 @@ export async function POST(request: Request) {
           locationId: body.locationId,
           animalId,
           totalAmount,
+          discountAmount,
+          discountReason,
           amountPaid,
           paymentStatus,
           items: { create: saleItemsData },

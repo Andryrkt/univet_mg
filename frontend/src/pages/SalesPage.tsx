@@ -90,6 +90,10 @@ export function SalesPage() {
   const [partialAmount, setPartialAmount] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<"CASH" | "OTHER">("CASH");
   const [cashReceived, setCashReceived] = useState("");
+  const [discountOpen, setDiscountOpen] = useState(false);
+  const [discountValue, setDiscountValue] = useState("");
+  const [discountMode, setDiscountMode] = useState<"amount" | "percent">("amount");
+  const [discountReason, setDiscountReason] = useState("");
 
   useEffect(() => {
     Promise.all([api.get<Client[]>("/clients"), api.get<Product[]>("/products"), api.get<Location[]>("/locations")])
@@ -171,10 +175,15 @@ export function SalesPage() {
     setCart((prev) => prev.filter((l) => l.key !== key));
   }
 
-  const total = cart.reduce((sum, line) => {
+  const itemsTotal = cart.reduce((sum, line) => {
     const option = options.find((o) => o.key === line.key);
     return sum + (option ? option.unitPrice * line.quantity : 0);
   }, 0);
+  // Remise saisie en Ar ou en % de la somme des produits (arrondie à l'ariary).
+  const discountInput = Number(discountValue) || 0;
+  const discount = Math.max(0, discountMode === "percent" ? Math.round((itemsTotal * discountInput) / 100) : discountInput);
+  const discountTooHigh = discount > itemsTotal || (discountMode === "percent" && discountInput > 100);
+  const total = Math.max(0, itemsTotal - discount);
 
   const amountPaid =
     paymentMode === "full" ? total : paymentMode === "unpaid" ? 0 : Number(partialAmount) || 0;
@@ -184,6 +193,10 @@ export function SalesPage() {
 
   async function handleSubmit() {
     if (!clientId || !locationId || cart.length === 0) return;
+    if (discountTooHigh) {
+      setError("La remise ne peut pas dépasser le montant des produits");
+      return;
+    }
     if (paymentMode === "partial" && (amountPaid <= 0 || amountPaid >= total)) {
       setError("Le montant payé partiel doit être compris entre 0 et le total (exclus)");
       return;
@@ -209,6 +222,8 @@ export function SalesPage() {
         clientId,
         animalId: animalId || undefined,
         locationId,
+        discountAmount: discount > 0 ? discount : undefined,
+        discountReason: discount > 0 && discountReason.trim() ? discountReason.trim() : undefined,
         amountPaid,
         method: paymentMode !== "unpaid" ? paymentMethod : undefined,
         cashReceived:
@@ -220,6 +235,10 @@ export function SalesPage() {
       });
       setCart([]);
       setAnimalId("");
+      setDiscountOpen(false);
+      setDiscountValue("");
+      setDiscountMode("amount");
+      setDiscountReason("");
       setPaymentMode("full");
       setPartialAmount("");
       setPaymentMethod("CASH");
@@ -444,10 +463,83 @@ export function SalesPage() {
         </div>
 
         <div data-tour="sale-payment" className="space-y-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
+          {discount > 0 && (
+            <>
+              <div className="flex items-center justify-between text-sm text-slate-600 dark:text-slate-400">
+                <span>Produits</span>
+                <span>{formatAmount(itemsTotal)} Ar</span>
+              </div>
+              <div className="flex items-center justify-between text-sm text-slate-600 dark:text-slate-400">
+                <span>Remise{discountMode === "percent" && discountInput > 0 ? ` (${discountInput} %)` : ""}</span>
+                <span>− {formatAmount(discount)} Ar</span>
+              </div>
+            </>
+          )}
           <div className="flex items-center justify-between text-lg font-semibold text-slate-900 dark:text-slate-100">
             <span>Total</span>
             <span>{formatAmount(total)} Ar</span>
           </div>
+
+          {!discountOpen ? (
+            <button
+              type="button"
+              data-tour="sale-discount"
+              onClick={() => setDiscountOpen(true)}
+              disabled={cart.length === 0}
+              className="text-sm text-slate-500 underline-offset-2 hover:text-slate-900 hover:underline disabled:opacity-50 dark:text-slate-400 dark:hover:text-slate-100"
+            >
+              + Accorder une remise
+            </button>
+          ) : (
+            <div data-tour="sale-discount" className="space-y-2 rounded-lg bg-slate-50 p-3 dark:bg-slate-950">
+              <div className="flex items-end gap-2">
+                <div className="flex-1">
+                  <Input
+                    label="Remise"
+                    type="number"
+                    min={0}
+                    step={discountMode === "percent" ? 1 : "any"}
+                    inputMode="decimal"
+                    value={discountValue}
+                    onChange={(e) => setDiscountValue(e.target.value)}
+                  />
+                </div>
+                <div className="flex overflow-hidden rounded-lg border border-slate-300 text-sm dark:border-slate-700" role="group" aria-label="Type de remise">
+                  {(["amount", "percent"] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      aria-pressed={discountMode === mode}
+                      onClick={() => setDiscountMode(mode)}
+                      className={`px-3 py-2 ${
+                        discountMode === mode
+                          ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900"
+                          : "bg-white text-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                      }`}
+                    >
+                      {mode === "amount" ? "Ar" : "%"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {discountTooHigh && (
+                <p className="text-sm text-red-600 dark:text-red-400">La remise ne peut pas dépasser le montant des produits.</p>
+              )}
+              <Input label="Motif (facultatif)" value={discountReason} onChange={(e) => setDiscountReason(e.target.value)} placeholder="Client fidèle, geste commercial…" />
+              <button
+                type="button"
+                onClick={() => {
+                  setDiscountOpen(false);
+                  setDiscountValue("");
+                  setDiscountMode("amount");
+                  setDiscountReason("");
+                }}
+                className="text-sm text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+              >
+                Retirer la remise
+              </button>
+            </div>
+          )}
 
           <div className="space-y-2">
             <label className="flex items-center gap-1.5 text-sm font-medium text-slate-700 dark:text-slate-300">
@@ -551,7 +643,7 @@ export function SalesPage() {
           </div>
 
           {error && <p className="rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
-          <Button className="w-full" onClick={handleSubmit} disabled={saving || !clientId || !locationId || cart.length === 0 || cashOpen !== true}>
+          <Button className="w-full" onClick={handleSubmit} disabled={saving || !clientId || !locationId || cart.length === 0 || cashOpen !== true || discountTooHigh}>
             {saving ? "Validation…" : "Valider la vente"}
           </Button>
         </div>

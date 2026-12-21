@@ -123,6 +123,18 @@ export function SaleReceiptPrintPage() {
 
         <div className="flex justify-end">
           <div className="w-64 space-y-1">
+            {Number(sale.discountAmount) > 0 && (
+              <>
+                <div className="flex justify-between text-sm text-slate-600">
+                  <span>Produits</span>
+                  <span>{formatAmount(Number(sale.totalAmount) + Number(sale.discountAmount))} Ar</span>
+                </div>
+                <div className="flex justify-between text-sm text-slate-600">
+                  <span>Remise</span>
+                  <span>− {formatAmount(sale.discountAmount)} Ar</span>
+                </div>
+              </>
+            )}
             <div className="flex justify-between border-t-2 border-slate-800 py-2 text-base font-bold text-slate-900">
               <span>Total</span>
               <span>{formatAmount(sale.totalAmount)} Ar</span>

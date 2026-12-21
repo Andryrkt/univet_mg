@@ -48,12 +48,14 @@ export async function GET(request: Request) {
         LEFT JOIN qty ON qty."productId" = rev."productId"
         ORDER BY rev."revenue" DESC, p."name" ASC
         LIMIT ${LIMIT}`,
-      prisma.sale.aggregate({ where: { cancelledAt: null, createdAt: { gte: start, lt: end }, ...(locationId ? { locationId } : {}) }, _sum: { totalAmount: true } }),
+      prisma.sale.aggregate({ where: { cancelledAt: null, createdAt: { gte: start, lt: end }, ...(locationId ? { locationId } : {}) }, _sum: { totalAmount: true, discountAmount: true } }),
     ]);
 
     return NextResponse.json({
       days,
-      totalRevenue: Number(String(totals._sum.totalAmount ?? 0)),
+      // Avant remise, comme le chiffre de chaque produit (somme de ses lignes) :
+      // les parts restent cohérentes.
+      totalRevenue: Number(String(totals._sum.totalAmount ?? 0)) + Number(String(totals._sum.discountAmount ?? 0)),
       products: rows.map((r) => ({
         productId: r.productId,
         name: r.name,
