@@ -1,0 +1,144 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { requireUser, handleApiError } from "@/lib/api-helpers";
+import { startOfToday } from "@/lib/stock-batches";
+
+const SETTINGS_ID = "singleton";
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+type LowStockAlert = {
+  productId: string;
+  productName: string;
+  locationName: string | null;
+  quantity: number;
+  expiredQuantity: number;
+  alertThreshold: number;
+};
+
+// Début du jour local du navigateur : `tzOffset` = Date.getTimezoneOffset()
+// côté client (en minutes, ex. -180 à Madagascar). Le serveur tourne en UTC.
+function startOfLocalDay(tzOffsetMinutes: number): Date {
+  const offsetMs = tzOffsetMinutes * 60 * 1000;
+  const localNow = Date.now() - offsetMs;
+  return new Date(Math.floor(localNow / DAY_MS) * DAY_MS + offsetMs);
+}
+
+function toNumber(value: { toString(): string } | null | undefined): number {
+  return value ? Number(value.toString()) : 0;
+}
+
+// Indicateurs du tableau de bord, calculés côté serveur (sans charger tout
+// l'historique des ventes dans le navigateur).
+export async function GET(request: Request) {
+  try {
+    await requireUser(request);
+    const { searchParams } = new URL(request.url);
+    const rawOffset = Number(searchParams.get("tzOffset"));
+    const tzOffset = Number.isFinite(rawOffset) ? Math.max(-840, Math.min(840, rawOffset)) : 0;
+    const dayStart = startOfLocalDay(tzOffset);
+    const today = { gte: dayStart, lt: new Date(dayStart.getTime() + DAY_MS) };
+
+    const settings =
+      (await prisma.clinicSettings.findUnique({ where: { id: SETTINGS_ID } })) ??
+      (await prisma.clinicSettings.create({ data: { id: SETTINGS_ID } }));
+
+    const expiredBefore = startOfToday();
+    const expiryLimit = new Date(expiredBefore.getTime() + settings.expiryAlertDays * DAY_MS);
+
+    const [salesToday, payments, cancelledPayments, expensesToday, products, lastSales] = await Promise.all([
+      // Ventes annulées exclues du nombre de ventes et du chiffre d'affaires.
+      prisma.sale.aggregate({ where: { createdAt: today, cancelledAt: null }, _count: true, _sum: { totalAmount: true } }),
+      // Encaissé : même règle que la caisse (tout paiement reçu aujourd'hui).
+      prisma.payment.groupBy({ by: ["method"], where: { createdAt: today }, _sum: { amount: true } }),
+      prisma.payment.aggregate({ where: { createdAt: today, sale: { cancelledAt: { not: null } } }, _sum: { amount: true } }),
+      prisma.expense.aggregate({ where: { date: today }, _sum: { amount: true } }),
+      prisma.product.findMany({
+        where: { isActive: true },
+        select: {
+          id: true,
+          name: true,
+          alertThreshold: true,
+          createdAt: true,
+          stocks: { where: { location: { isActive: true } }, select: { quantity: true, locationId: true, location: { select: { name: true } } } },
+          batches: {
+            where: { quantityRemaining: { gt: 0 }, expiryDate: { not: null, lte: expiryLimit } },
+            select: { id: true, locationId: true, expiryDate: true, quantityRemaining: true, location: { select: { name: true } } },
+          },
+        },
+        orderBy: { name: "asc" },
+      }),
+      prisma.$queryRaw<{ productId: string; lastSale: Date }[]>`
+        SELECT si."productId", MAX(s."createdAt") AS "lastSale"
+        FROM "SaleItem" si JOIN "Sale" s ON s."id" = si."saleId"
+        WHERE s."cancelledAt" IS NULL
+        GROUP BY si."productId"`,
+    ]);
+
+    const cash = toNumber(payments.find((p) => p.method === "CASH")?._sum.amount);
+    const other = toNumber(payments.find((p) => p.method === "OTHER")?._sum.amount);
+
+    // Stock bas : sur le stock vendable (lots périmés déduits). Un produit
+    // encore jamais entré en stock est signalé une fois, sans emplacement.
+    const lowStock = products.flatMap((p): LowStockAlert[] => {
+      if (p.stocks.length === 0) {
+        return [{ productId: p.id, productName: p.name, locationName: null, quantity: 0, expiredQuantity: 0, alertThreshold: p.alertThreshold }];
+      }
+      return p.stocks
+        .map((s) => {
+          const expiredQuantity = p.batches
+            .filter((b) => b.locationId === s.locationId && b.expiryDate! < expiredBefore)
+            .reduce((sum, b) => sum + b.quantityRemaining, 0);
+          return {
+            productId: p.id,
+            productName: p.name,
+            locationName: s.location.name,
+            quantity: Math.max(s.quantity - expiredQuantity, 0),
+            expiredQuantity,
+            alertThreshold: p.alertThreshold,
+          };
+        })
+        .filter((a) => a.quantity <= a.alertThreshold);
+    });
+
+    const expiring = products
+      .flatMap((p) =>
+        p.batches.map((b) => ({
+          batchId: b.id,
+          productId: p.id,
+          productName: p.name,
+          locationName: b.location.name,
+          quantity: b.quantityRemaining,
+          expiryDate: b.expiryDate!.toISOString(),
+          daysLeft: Math.round((b.expiryDate!.getTime() - expiredBefore.getTime()) / DAY_MS),
+        }))
+      )
+      .sort((a, b) => a.daysLeft - b.daysLeft);
+
+    const lastSaleByProduct = new Map(lastSales.map((r) => [r.productId, new Date(r.lastSale)]));
+    const slowWindowStart = new Date(Date.now() - settings.slowMovingDays * DAY_MS);
+    const slowMoving = products
+      .filter((p) => p.createdAt <= slowWindowStart)
+      .filter((p) => {
+        const last = lastSaleByProduct.get(p.id);
+        return !last || last < slowWindowStart;
+      })
+      .map((p) => ({ productId: p.id, productName: p.name, lastSaleDate: lastSaleByProduct.get(p.id)?.toISOString() ?? null }))
+      .sort((a, b) => (a.lastSaleDate ?? "").localeCompare(b.lastSaleDate ?? ""));
+
+    return NextResponse.json({
+      today: {
+        salesCount: salesToday._count,
+        revenue: toNumber(salesToday._sum.totalAmount),
+        collected: { total: cash + other, cash, other, onCancelledSales: toNumber(cancelledPayments._sum.amount) },
+        expenses: toNumber(expensesToday._sum.amount),
+      },
+      activeProductsCount: products.length,
+      lowStock,
+      expiring,
+      slowMoving,
+      settings: { expiryAlertDays: settings.expiryAlertDays, slowMovingDays: settings.slowMovingDays },
+    });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}

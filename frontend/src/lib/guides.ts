@@ -101,12 +101,12 @@ export const guides: Guide[] = [
       {
         target: "dashboard-stats",
         title: "Les chiffres du jour",
-        text: "Nombre de produits actifs, ventes du jour, chiffre d'affaires et dépenses du jour (en Ariary). Ils se remettent à zéro chaque jour.",
+        text: "Ventes du jour et chiffre d'affaires (ventes annulées non comptées), encaissé du jour par moyen de paiement, dépenses du jour et nombre de produits actifs. Le chiffre d'affaires compte toutes les ventes, même à crédit ; l'encaissé ne compte que l'argent reçu. Tout se remet à zéro chaque jour.",
       },
       {
         target: "dashboard-low-stock",
         title: "Alertes de stock bas",
-        text: "Produits dont le stock est passé sous leur seuil d'alerte, par emplacement. Pensez à passer une commande fournisseur ou à faire un transfert.",
+        text: "Produits dont le stock vendable (lots périmés non comptés) est passé sous leur seuil d'alerte, par emplacement, ainsi que les produits encore jamais entrés en stock. Pensez à passer une commande fournisseur ou à faire un transfert.",
       },
       {
         target: "dashboard-expiring",
