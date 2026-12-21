@@ -6,6 +6,7 @@ import { DashboardPage } from "./pages/DashboardPage";
 import { ProductsPage } from "./pages/ProductsPage";
 import { ProductDetailPage } from "./pages/ProductDetailPage";
 import { InventoriesPage } from "./pages/InventoriesPage";
+import { ReplenishmentPage } from "./pages/ReplenishmentPage";
 import { InventoryDetailPage } from "./pages/InventoryDetailPage";
 import { CategoriesPage } from "./pages/CategoriesPage";
 import { UnitsPage } from "./pages/UnitsPage";
@@ -137,6 +138,14 @@ function App() {
           element={
             <ProtectedRoute roles={["ADMIN", "MODERATOR"]}>
               <ExpenseCategoriesPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/reapprovisionnement"
+          element={
+            <ProtectedRoute roles={["ADMIN", "MODERATOR"]}>
+              <ReplenishmentPage />
             </ProtectedRoute>
           }
         />
