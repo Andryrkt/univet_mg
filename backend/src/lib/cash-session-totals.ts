@@ -1,4 +1,4 @@
-import type { Prisma, PrismaClient } from "@prisma/client";
+import { Prisma, type PrismaClient } from "@prisma/client";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -40,4 +40,16 @@ export async function computeCashSessionTotals(
     cashExpenses: cashExpenses._sum.amount,
     otherExpenses: otherExpenses._sum.amount,
   };
+}
+
+// Espèces théoriquement présentes dans le tiroir d'une caisse ouverte :
+// fond de caisse + encaissements en espèces − dépenses en espèces.
+export async function availableCash(
+  db: Db,
+  session: { locationId: string; openedAt: Date; openingAmount: Prisma.Decimal }
+): Promise<Prisma.Decimal> {
+  const totals = await computeCashSessionTotals(db, session);
+  return session.openingAmount
+    .add(totals.cashPayments ?? new Prisma.Decimal(0))
+    .sub(totals.cashExpenses ?? new Prisma.Decimal(0));
 }

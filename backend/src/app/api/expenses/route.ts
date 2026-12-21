@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { requireRole, handleApiError } from "@/lib/api-helpers";
+import { requireRole, handleApiError, ApiError } from "@/lib/api-helpers";
+import { requireOpenCashSession } from "@/lib/open-cash-session";
+import { availableCash } from "@/lib/cash-session-totals";
 import { parsePagination, paginatedResponse } from "@/lib/pagination";
 
 export async function GET(request: Request) {
@@ -57,21 +59,61 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "amount doit être un montant positif" }, { status: 400 });
     }
 
-    const expense = await prisma.expense.create({
-      data: {
-        date: body.date ? new Date(body.date) : undefined,
-        amount,
-        categoryId: body.categoryId,
-        locationId: body.locationId,
-        method: body.method === "OTHER" ? "OTHER" : "CASH",
-        note: body.note || null,
-        createdById: user.sub,
-      },
-      include: {
-        category: true,
-        location: true,
-        createdBy: { select: { id: true, name: true } },
-      },
+    const method = body.method === "OTHER" ? "OTHER" : "CASH";
+    const include = {
+      category: true,
+      location: true,
+      createdBy: { select: { id: true, name: true } },
+    };
+
+    // « Autre » (virement, Mvola…) : simple enregistrement comptable.
+    if (method === "OTHER") {
+      const expense = await prisma.expense.create({
+        data: {
+          date: body.date ? new Date(body.date) : undefined,
+          amount,
+          categoryId: body.categoryId,
+          locationId: body.locationId,
+          method,
+          note: body.note || null,
+          createdById: user.sub,
+        },
+        include,
+      });
+      return NextResponse.json(expense, { status: 201 });
+    }
+
+    // Espèces : l'argent sort du tiroir. La caisse de l'emplacement doit être
+    // ouverte (comme pour une vente), la dépense y est rattachée et datée de
+    // maintenant, et elle ne peut dépasser les espèces disponibles : sinon la
+    // clôture montrerait un écart inexpliqué.
+    const expense = await prisma.$transaction(async (tx) => {
+      const session = await requireOpenCashSession(tx, body.locationId, "d'enregistrer une dépense en espèces");
+      // Verrou sur la session : deux dépenses simultanées ne peuvent pas
+      // puiser chacune dans les mêmes espèces, ni passer pendant la clôture.
+      await tx.$queryRaw`SELECT "id" FROM "CashSession" WHERE "id" = ${session.id} FOR UPDATE`;
+      const stillOpen = await tx.cashSession.findFirst({ where: { id: session.id, closedAt: null }, select: { id: true } });
+      if (!stillOpen) throw new ApiError(409, "La caisse vient d'être clôturée : rouvrez-la avant d'enregistrer la dépense.");
+      const available = await availableCash(tx, { ...session, locationId: body.locationId });
+      if (available.lt(amount)) {
+        const shown = Math.max(0, available.toNumber()).toLocaleString("fr-FR");
+        throw new ApiError(
+          400,
+          `Espèces insuffisantes en caisse : ${shown} Ar disponibles. Réglez par un autre moyen ou vérifiez la caisse.`
+        );
+      }
+      return tx.expense.create({
+        data: {
+          amount,
+          categoryId: body.categoryId,
+          locationId: body.locationId,
+          method,
+          cashSessionId: session.id,
+          note: body.note || null,
+          createdById: user.sub,
+        },
+        include,
+      });
     });
     return NextResponse.json(expense, { status: 201 });
   } catch (error) {

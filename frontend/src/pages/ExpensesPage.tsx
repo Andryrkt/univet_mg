@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { api, ApiError } from "../lib/api";
-import type { Expense, ExpenseCategory, Location, Paginated } from "../lib/types";
+import type { CashSession, Expense, ExpenseCategory, Location, Paginated } from "../lib/types";
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 import { AmountInput } from "../components/ui/AmountInput";
@@ -42,6 +43,11 @@ export function ExpensesPage() {
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
+  // Caisse de l'emplacement choisi : une dépense en espèces exige qu'elle soit
+  // ouverte et ne peut dépasser les espèces théoriquement dans le tiroir.
+  // null = inconnu (chargement ou erreur : le serveur vérifie de toute façon).
+  const [cash, setCash] = useState<{ open: boolean; available: number } | null>(null);
+  const [cashReload, setCashReload] = useState(0);
 
   async function loadExpenses() {
     const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) });
@@ -88,6 +94,38 @@ export function ExpensesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, debouncedSearch]);
 
+  useEffect(() => {
+    setCash(null);
+    if (!form.locationId) return;
+    let cancelled = false;
+    api
+      .get<CashSession[]>(`/cash-sessions?locationId=${encodeURIComponent(form.locationId)}&status=open`)
+      .then((sessions) => {
+        if (cancelled) return;
+        const s = sessions[0];
+        setCash(
+          s
+            ? {
+                open: true,
+                available:
+                  Number(s.openingAmount) + Number(s.liveCashCollected ?? 0) - Number(s.liveCashExpenses ?? 0),
+              }
+            : { open: false, available: 0 }
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setCash(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [form.locationId, cashReload]);
+
+  const isCash = form.method === "CASH";
+  const cashClosed = isCash && cash?.open === false;
+  const overCash = isCash && cash?.open === true && Number(form.amount) > cash.available;
+  const locationName = locations.find((l) => l.id === form.locationId)?.name;
+
   // Admin/Modérateur : toujours. Vendeur : sa dépense, le jour même (le
   // serveur vérifie aussi que la caisse n'est pas clôturée).
   function canCancel(e: Expense): boolean {
@@ -118,6 +156,7 @@ export function ExpensesPage() {
           : "Dépense annulée : elle ne compte plus dans la caisse ni dans le tableau de bord."
       );
       setCancelTarget(null);
+      setCashReload((n) => n + 1);
       await loadExpenses();
     } catch (e) {
       setCancelError(e instanceof ApiError ? e.message : "Erreur lors de l'annulation");
@@ -162,6 +201,7 @@ export function ExpensesPage() {
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Erreur d'enregistrement");
     } finally {
+      setCashReload((n) => n + 1);
       setSaving(false);
     }
   }
@@ -223,7 +263,7 @@ export function ExpensesPage() {
         <div className="flex flex-col gap-1">
           <label className="flex items-center gap-1.5 text-sm font-medium text-slate-700 dark:text-slate-300">
             Mode de paiement
-            <HelpTooltip text="« Espèces » impacte le calcul de la caisse à sa prochaine clôture. « Autre » (virement, Mvola…) est seulement enregistré pour le suivi comptable, sans effet sur la caisse." />
+            <HelpTooltip text="« Espèces » : l'argent sort du tiroir de la caisse, qui doit être ouverte à cet emplacement ; la dépense y est rattachée et ne peut pas dépasser les espèces disponibles. « Autre » (virement, Mvola…) est seulement enregistré pour le suivi comptable, sans effet sur la caisse." />
           </label>
           <div className="flex gap-4 pt-1.5 text-sm text-slate-700 dark:text-slate-300">
             <label className="flex items-center gap-2">
@@ -245,7 +285,27 @@ export function ExpensesPage() {
               Autre (virement, Mvola…)
             </label>
           </div>
+          {isCash && cash?.open === true && (
+            <p data-tour="expense-cash" className={`text-xs ${overCash ? "text-red-600 dark:text-red-400" : "text-slate-500 dark:text-slate-400"}`}>
+              Espèces disponibles en caisse : {formatAmount(Math.max(0, cash.available))}
+              {overCash && " — montant supérieur, réglez par un autre moyen ou vérifiez la caisse."}
+            </p>
+          )}
         </div>
+        {cashClosed && (
+          <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+            <span>
+              La caisse n'est pas ouverte{locationName ? ` pour « ${locationName} »` : ""}. Ouvrez-la pour payer en espèces, ou
+              choisissez « Autre » pour un virement ou un Mvola.
+            </span>
+            <Link
+              to="/caisse"
+              className="rounded-lg bg-amber-600 px-3 py-1.5 font-medium text-white hover:bg-amber-700 dark:bg-amber-500 dark:text-slate-950 dark:hover:bg-amber-400"
+            >
+              Ouvrir la caisse
+            </Link>
+          </div>
+        )}
         <Input
           label="Note (optionnel)"
           className="sm:col-span-2"
@@ -253,7 +313,7 @@ export function ExpensesPage() {
           onChange={(e) => setForm({ ...form, note: e.target.value })}
         />
         <div className="sm:col-span-2 flex justify-end">
-          <Button type="submit" disabled={saving}>
+          <Button type="submit" disabled={saving || cashClosed || overCash}>
             {saving ? "Enregistrement…" : "Enregistrer la dépense"}
           </Button>
         </div>

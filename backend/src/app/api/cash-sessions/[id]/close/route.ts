@@ -15,6 +15,8 @@ export async function POST(request: Request, { params }: { params: { id: string 
     }
 
     const session = await prisma.$transaction(async (tx) => {
+      // Verrou : aucune dépense en espèces ne peut s'insérer pendant le calcul.
+      await tx.$queryRaw`SELECT "id" FROM "CashSession" WHERE "id" = ${params.id} FOR UPDATE`;
       const existing = await tx.cashSession.findUnique({ where: { id: params.id } });
       if (!existing) {
         throw new ApiError(404, "Session de caisse introuvable");
