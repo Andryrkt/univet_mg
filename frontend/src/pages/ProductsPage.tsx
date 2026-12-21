@@ -14,15 +14,13 @@ import {
   type ActiveFilter,
   type SortDir,
   type SortKey,
-  type LocationStockRow,
   type StockState,
 } from "../lib/product-filters";
 import { generateCategoryCode } from "../lib/categoryCode";
 import { formatAmount } from "../lib/format";
 import type { ActivePromotion } from "../lib/pricing";
-import { discountSourceClass } from "../lib/pricing";
-import { productPromotions, promoBadgeText, promoTooltip } from "../lib/product-promos";
-import { computeMargin, formatPercent, sellUnitMargin, type Margin } from "../lib/margin";
+import { productPromotions } from "../lib/product-promos";
+import { computeMargin, sellUnitMargin } from "../lib/margin";
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 import { AmountInput } from "../components/ui/AmountInput";
@@ -32,112 +30,12 @@ import { HelpTooltip } from "../components/ui/HelpTooltip";
 import { ChevronDownIcon, PlusIcon, LayersIcon, PlusMinusIcon, PencilIcon, BanIcon, TrashIcon, XIcon } from "../components/ui/icons";
 import { IconButton } from "../components/ui/IconButton";
 import { BulkPriceModal } from "../components/products/BulkPriceModal";
+import { LocationStockTable, MarginValue, PromoBadge } from "../components/products/ProductBits";
 import { SearchInput } from "../components/ui/SearchInput";
 import { useClientPagination } from "../hooks/useClientPagination";
 import { TableContainer } from "../components/ui/TableContainer";
 import { Pagination } from "../components/ui/Pagination";
 import { expiredQuantity, formatExpiryDate, isExpired } from "../lib/expiry";
-
-// Badge « Promo » : détail des offres au survol ; lien vers Promotions pour Admin/Modérateur.
-function PromoBadge({ lines, linkToPromotions }: { lines: ReturnType<typeof productPromotions>; linkToPromotions: boolean }) {
-  if (lines.length === 0) return null;
-  const className = `ml-2 whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-medium ${discountSourceClass.PROMOTION}`;
-  const title = promoTooltip(lines);
-  return linkToPromotions ? (
-    <Link data-tour="promo-badge" to="/promotions" title={title} className={`${className} hover:underline`}>
-      {promoBadgeText(lines)}
-    </Link>
-  ) : (
-    <span data-tour="promo-badge" title={title} className={className}>
-      {promoBadgeText(lines)}
-    </span>
-  );
-}
-
-// Marge en Ar et en % ; rouge si nulle ou négative, ambre si le prix d'achat manque.
-function MarginValue({ margin }: { margin: Margin | null }) {
-  if (!margin) {
-    return (
-      <span className="text-amber-600 dark:text-amber-400" title="Prix d'achat non renseigné : marge inconnue">
-        Prix d'achat ?
-      </span>
-    );
-  }
-  const bad = margin.amount <= 0;
-  return (
-    <span className={bad ? "font-medium text-red-600 dark:text-red-400" : "text-slate-700 dark:text-slate-300"} title={bad ? "Vendu à perte ou sans marge" : undefined}>
-      {formatAmount(margin.amount)} <span className="text-xs text-slate-400 dark:text-slate-500">({formatPercent(margin.percent)})</span>
-    </span>
-  );
-}
-
-function LocationStockTable({
-  rows,
-  alertThreshold,
-  highlightLocationId,
-  onAdjust,
-}: {
-  rows: LocationStockRow[];
-  alertThreshold: number;
-  highlightLocationId: string;
-  onAdjust?: (locationId: string) => void;
-}) {
-  if (rows.length === 0) {
-    return <p className="text-sm text-slate-400 dark:text-slate-500">Aucun emplacement actif.</p>;
-  }
-  return (
-    <table className="w-full max-w-2xl text-xs sm:text-sm">
-      <thead>
-        <tr className="text-slate-500 dark:text-slate-400">
-          <th className="py-1 pr-4 text-left font-medium">Emplacement</th>
-          <th className="py-1 pr-4 text-right font-medium">Vendable</th>
-          <th className="py-1 pr-4 text-right font-medium">Périmé</th>
-          <th className="py-1 pr-4 text-right font-medium">En stock</th>
-          {onAdjust && <th className="py-1" />}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((r) => (
-          <tr
-            key={r.locationId}
-            className={`border-t border-slate-200 dark:border-slate-800 ${
-              r.locationId === highlightLocationId ? "font-semibold" : ""
-            } ${!r.isActive ? "text-slate-400 dark:text-slate-500" : "text-slate-700 dark:text-slate-300"}`}
-          >
-            <td className="py-1 pr-4">
-              {r.name}
-              {!r.isActive && <span className="ml-1 text-xs">(désactivé)</span>}
-            </td>
-            <td
-              className={`py-1 pr-4 text-right ${
-                r.isActive && r.sellable <= alertThreshold ? "text-red-600 dark:text-red-400" : ""
-              }`}
-            >
-              {r.sellable}
-            </td>
-            <td className={`py-1 pr-4 text-right ${r.expired > 0 ? "text-red-600 dark:text-red-400" : "text-slate-400 dark:text-slate-500"}`}>
-              {r.expired}
-            </td>
-            <td className="py-1 pr-4 text-right">{r.total}</td>
-            {onAdjust && (
-              <td className="py-1 text-right">
-                {r.isActive && (
-                  <button
-                    type="button"
-                    onClick={() => onAdjust(r.locationId)}
-                    className="text-xs text-slate-500 underline-offset-2 hover:text-slate-900 hover:underline dark:text-slate-400 dark:hover:text-slate-100"
-                  >
-                    Ajuster
-                  </button>
-                )}
-              </td>
-            )}
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}
 
 const filterSelectClass =
   "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-900 focus:border-slate-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100";
@@ -346,7 +244,8 @@ export function ProductsPage() {
 
   // Lien depuis le tableau de bord : ?produit=<id> filtre la liste sur ce
   // produit et le met en évidence ; &ajuster=1&emplacement=<id> ouvre en plus
-  // « Ajuster le stock » à cet emplacement (Admin/Modérateur). Les paramètres
+  // « Ajuster le stock » à cet emplacement (Admin/Modérateur), &modifier=1 la
+  // fiche de modification (bouton de la fiche produit). Les paramètres
   // sont retirés de l'adresse une fois traités.
   useEffect(() => {
     if (loading) return;
@@ -371,6 +270,9 @@ export function ProductsPage() {
         });
         setAdjustIsFirstStock(false);
         setBatchEdit(null);
+      } else if (searchParams.get("modifier") === "1" && canWrite) {
+        // Bouton « Modifier » de la fiche produit.
+        openEdit(product);
       }
     }
     setSearchParams({}, { replace: true });
@@ -792,7 +694,13 @@ export function ProductsPage() {
                   </td>
                 )}
                 <td className="px-4 py-2 text-slate-700 dark:text-slate-300">
-                  {p.name}
+                  <Link
+                    to={`/produits/${p.id}`}
+                    data-tour="product-link"
+                    className="hover:text-slate-900 hover:underline dark:hover:text-slate-100"
+                  >
+                    {p.name}
+                  </Link>
                   {p.sku ? <span className="ml-1 text-xs text-slate-400 dark:text-slate-500">({p.sku})</span> : null}
                   {expiredQuantity(p) > 0 && (
                     <span
