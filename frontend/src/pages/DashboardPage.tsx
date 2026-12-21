@@ -8,6 +8,7 @@ import { SalesTrendChart } from "../components/dashboard/SalesTrendChart";
 import { TopProducts } from "../components/dashboard/TopProducts";
 import { ExpensesMonthCard } from "../components/dashboard/ExpensesMonthCard";
 import { BudgetAlert } from "../components/dashboard/BudgetAlert";
+import { RecurringDueAlert } from "../components/dashboard/RecurringDueAlert";
 
 function StatCard({
   label,
@@ -221,6 +222,8 @@ export function DashboardPage() {
           </span>
         )}
       </div>
+
+      <RecurringDueAlert />
 
       {data.pendingExpenses && data.pendingExpenses.count > 0 && (
         <div

@@ -57,6 +57,9 @@ export type Expense = {
   decidedAt: string | null;
   decidedBy: { id: string; name: string } | null;
   decisionNote: string | null;
+  // Dépense issue d'un modèle récurrent, pour le mois « AAAA-MM ».
+  recurringExpense?: { id: string; name: string } | null;
+  recurringMonth?: string | null;
   // Bénéficiaire : fournisseur enregistré ou nom libre.
   supplierId: string | null;
   supplier: { id: string; name: string } | null;
@@ -394,4 +397,40 @@ export type InventoryDetail = Omit<InventorySummary, "lineCount" | "countedCount
   createdBy: { id: string; name: string };
   validatedBy: { id: string; name: string } | null;
   lines: InventoryLine[];
+};
+
+// Modèle de dépense mensuelle (loyer, salaires, abonnements).
+export type RecurringExpense = {
+  id: string;
+  name: string;
+  categoryId: string;
+  category: { id: string; name: string };
+  locationId: string;
+  location: { id: string; name: string };
+  amount: string;
+  method: "CASH" | "OTHER";
+  supplierId: string | null;
+  supplier: { id: string; name: string } | null;
+  payeeName: string | null;
+  note: string | null;
+  dayOfMonth: number;
+  startMonth: string;
+  skippedMonths: string[];
+  isActive: boolean;
+};
+
+// Rappel : un mois d'un modèle récurrent encore à enregistrer.
+export type DueRecurringExpense = {
+  recurringExpenseId: string;
+  month: string;
+  dueDay: string;
+  overdue: boolean;
+  name: string;
+  amount: string;
+  method: "CASH" | "OTHER";
+  category: { id: string; name: string };
+  location: { id: string; name: string };
+  supplier: { id: string; name: string } | null;
+  payeeName: string | null;
+  note: string | null;
 };

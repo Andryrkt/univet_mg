@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../lib/api";
-import type { CashSession, Expense, ExpenseCategory, Location, Paginated } from "../lib/types";
+import type { CashSession, DueRecurringExpense, Expense, ExpenseCategory, Location, Paginated } from "../lib/types";
+import { monthLabel } from "../lib/expense-report";
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 import { AmountInput } from "../components/ui/AmountInput";
@@ -16,6 +17,8 @@ import { useAuth } from "../context/AuthContext";
 import { useSettings } from "../context/SettingsContext";
 import { useBudgets } from "../lib/expense-budgets";
 import { ReceiptModal } from "../components/expenses/ReceiptModal";
+import { PayeeSelect } from "../components/expenses/PayeeSelect";
+import { payeeFields, payeeValue } from "../lib/payee";
 import { PaperclipIcon } from "../components/ui/icons";
 import { RECEIPT_ACCEPT, formatFileSize, prepareReceiptFile, receiptFileError } from "../lib/receipt-file";
 
@@ -62,8 +65,6 @@ const emptyForm = {
   payee: "",
 };
 
-type Payees = { suppliers: { id: string; name: string }[]; names: string[] };
-
 // Nom affiché du bénéficiaire d'une dépense.
 function payeeLabel(e: Expense): string | null {
   return e.supplier?.name ?? e.payeeName;
@@ -100,7 +101,11 @@ export function ExpensesPage() {
   const [receiptInputKey, setReceiptInputKey] = useState(0);
   const [receiptTarget, setReceiptTarget] = useState<Expense | null>(null);
   const [receiptFilter, setReceiptFilter] = useState<"" | "with" | "without">("");
-  const [payees, setPayees] = useState<Payees>({ suppliers: [], names: [] });
+  // Relance la liste des bénéficiaires après une saisie (nouveau nom libre).
+  const [payeeReload, setPayeeReload] = useState(0);
+  // Rappels des dépenses récurrentes, et rappel en cours d'enregistrement.
+  const [dueRecurring, setDueRecurring] = useState<DueRecurringExpense[]>([]);
+  const [recurringLink, setRecurringLink] = useState<{ id: string; month: string; name: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -221,31 +226,6 @@ export function ExpensesPage() {
     }
   }
 
-  function loadPayees() {
-    api
-      .get<Payees>("/expenses/payees")
-      .then((p) =>
-        // Garde un nom libre saisi mais pas encore enregistré.
-        setPayees((prev) => ({ suppliers: p.suppliers, names: Array.from(new Set([...p.names, ...prev.names])) }))
-      )
-      .catch(() => undefined);
-  }
-
-  // Nom tapé dans « Bénéficiaire » : fournisseur ou nom libre existant (sans
-  // tenir compte de la casse), sinon nouveau nom libre.
-  function handleCreatePayee(raw: string) {
-    const name = raw.trim().replace(/\s+/g, " ");
-    if (!name) return;
-    const key = name.toLocaleLowerCase("fr");
-    const supplier = payees.suppliers.find((s) => s.name.toLocaleLowerCase("fr") === key);
-    if (supplier) {
-      setForm((f) => ({ ...f, payee: `s:${supplier.id}` }));
-      return;
-    }
-    const existing = payees.names.find((n) => n.toLocaleLowerCase("fr") === key);
-    if (!existing) setPayees((p) => ({ ...p, names: [...p.names, name].sort((a, b) => a.localeCompare(b, "fr")) }));
-    setForm((f) => ({ ...f, payee: `t:${existing ?? name}` }));
-  }
 
   function loadAuthors() {
     api
@@ -275,7 +255,6 @@ export function ExpensesPage() {
   useEffect(() => {
     load();
     loadAuthors();
-    loadPayees();
     loadPendingToReview();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -320,6 +299,41 @@ export function ExpensesPage() {
       cancelled = true;
     };
   }, [form.locationId, cashReload]);
+
+  // Rappels rechargés avec la caisse : après une saisie, une annulation (le
+  // mois redevient à enregistrer) ou une décision.
+  useEffect(() => {
+    api
+      .get<DueRecurringExpense[]>(`/recurring-expenses/due?tzOffset=${new Date().getTimezoneOffset()}`)
+      .then(setDueRecurring)
+      .catch(() => setDueRecurring([]));
+  }, [cashReload]);
+
+  function startRecurring(d: DueRecurringExpense) {
+    setForm({
+      ...emptyForm,
+      categoryId: d.category.id,
+      locationId: d.location.id,
+      amount: String(Number(d.amount)),
+      method: d.method,
+      payee: payeeValue(d.supplier?.id, d.payeeName),
+      note: d.note ? `${d.note} — ${monthLabel(d.month)}` : `${d.name} — ${monthLabel(d.month)}`,
+    });
+    setRecurringLink({ id: d.recurringExpenseId, month: d.month, name: d.name });
+    document.querySelector('[data-tour="expense-form"]')?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  async function skipRecurring(d: DueRecurringExpense) {
+    if (!confirm(`Ignorer « ${d.name} » pour ${monthLabel(d.month)} ? Le rappel de ce mois disparaîtra.`)) return;
+    setError(null);
+    try {
+      await api.post(`/recurring-expenses/${d.recurringExpenseId}/skip`, { month: d.month, tzOffset: new Date().getTimezoneOffset() });
+      if (recurringLink?.id === d.recurringExpenseId && recurringLink.month === d.month) setRecurringLink(null);
+      setCashReload((n) => n + 1);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Erreur");
+    }
+  }
 
   // Vendeur au-delà du plafond : la dépense sera « à valider » et rien ne
   // sort de la caisse maintenant (la caisse n'a donc pas à être ouverte).
@@ -424,8 +438,10 @@ export function ExpensesPage() {
         method: form.method,
         note: form.note || null,
         receiptNumber: form.receiptNumber || null,
-        supplierId: form.payee.startsWith("s:") ? form.payee.slice(2) : null,
-        payeeName: form.payee.startsWith("t:") ? form.payee.slice(2) : null,
+        ...payeeFields(form.payee),
+        ...(recurringLink
+          ? { recurringExpenseId: recurringLink.id, recurringMonth: recurringLink.month, tzOffset: new Date().getTimezoneOffset() }
+          : {}),
       });
       if (file) {
         const upload = new FormData();
@@ -448,11 +464,12 @@ export function ExpensesPage() {
         );
       }
       setForm((prev) => ({ ...emptyForm, locationId: prev.locationId }));
+      setRecurringLink(null);
       setReceiptFile(null);
       setReceiptInputKey((k) => k + 1);
       setPage(1);
       loadAuthors();
-      loadPayees();
+      setPayeeReload((n) => n + 1);
       await loadExpenses();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Erreur d'enregistrement");
@@ -508,7 +525,75 @@ export function ExpensesPage() {
         </p>
       )}
 
+      {dueRecurring.length > 0 && (
+        <section
+          data-tour="expense-recurring-due"
+          aria-label="Dépenses récurrentes à enregistrer"
+          className="rounded-xl border border-sky-200 bg-sky-50/60 p-4 dark:border-sky-500/30 dark:bg-sky-500/10"
+        >
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-semibold text-slate-900 dark:text-slate-100">
+              À enregistrer : {dueRecurring.length} dépense{dueRecurring.length > 1 ? "s" : ""} récurrente{dueRecurring.length > 1 ? "s" : ""}
+            </h2>
+            {isManager && (
+              <Link to="/depenses/recurrentes" className="text-sm text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100">
+                Gérer les dépenses récurrentes →
+              </Link>
+            )}
+          </div>
+          <ul className="divide-y divide-sky-100 dark:divide-sky-500/20">
+            {dueRecurring.map((d) => {
+              const active = recurringLink?.id === d.recurringExpenseId && recurringLink.month === d.month;
+              return (
+                <li key={`${d.recurringExpenseId}|${d.month}`} className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm">
+                  <span className="text-slate-700 dark:text-slate-300">
+                    <span className="font-medium text-slate-900 dark:text-slate-100">{d.name}</span> —{" "}
+                    <span className="capitalize">{monthLabel(d.month)}</span> · {formatAmount(d.amount)} Ar ·{" "}
+                    {d.method === "CASH" ? "espèces" : "autre"} · {d.location.name}
+                    {d.overdue && (
+                      <span className="ml-2 rounded bg-amber-50 px-1.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
+                        En retard
+                      </span>
+                    )}
+                  </span>
+                  <span className="flex items-center gap-3">
+                    {isManager && (
+                      <button
+                        type="button"
+                        onClick={() => skipRecurring(d)}
+                        className="text-sm text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+                      >
+                        Ignorer ce mois
+                      </button>
+                    )}
+                    <Button type="button" variant={active ? "primary" : "secondary"} onClick={() => startRecurring(d)}>
+                      {active ? "Dans le formulaire ↓" : "Enregistrer"}
+                    </Button>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
       <form data-tour="expense-form" onSubmit={handleSubmit} className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:grid-cols-2">
+        {recurringLink && (
+          <p className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900 sm:col-span-2 dark:bg-sky-500/10 dark:text-sky-100">
+            <span>
+              Dépense récurrente : <span className="font-medium">{recurringLink.name}</span> —{" "}
+              <span className="capitalize">{monthLabel(recurringLink.month)}</span>. Vérifiez le montant avant d'enregistrer.
+            </span>
+            <button
+              type="button"
+              onClick={() => setRecurringLink(null)}
+              className="text-sm underline hover:no-underline"
+              title="Enregistrer une dépense ordinaire, sans la rattacher au rappel"
+            >
+              Détacher
+            </button>
+          </p>
+        )}
         <Select
           label={
             <span className="inline-flex items-center gap-1.5">
@@ -618,31 +703,7 @@ export function ExpensesPage() {
             </Link>
           </div>
         )}
-        <Select
-          label={
-            <span className="inline-flex items-center gap-1.5">
-              Bénéficiaire (optionnel)
-              <HelpTooltip text="À qui l'argent a été versé : choisissez un fournisseur, ou tapez un nom (propriétaire des locaux, JIRAMA, prestataire…) puis « Utiliser ». Les noms déjà utilisés sont proposés pour garder la même orthographe." />
-            </span>
-          }
-          value={form.payee}
-          onChange={(e) => setForm({ ...form, payee: e.target.value })}
-          onCreate={handleCreatePayee}
-          createLabel={(q) => `Utiliser « ${q} » (nom libre)`}
-          placeholder="Fournisseur ou nom…"
-        >
-          <option value="">Aucun</option>
-          {payees.suppliers.map((s) => (
-            <option key={`s:${s.id}`} value={`s:${s.id}`}>
-              {s.name} — fournisseur
-            </option>
-          ))}
-          {payees.names.map((n) => (
-            <option key={`t:${n}`} value={`t:${n}`}>
-              {n}
-            </option>
-          ))}
-        </Select>
+        <PayeeSelect value={form.payee} onChange={(payee) => setForm((f) => ({ ...f, payee }))} reloadKey={payeeReload} />
         <Input
           label="Note (optionnel)"
           className="sm:col-span-2"

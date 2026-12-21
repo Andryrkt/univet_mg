@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { requireRole, handleApiError, ApiError } from "@/lib/api-helpers";
 import { withdrawFromCash } from "@/lib/expense-cash";
 import { COUNTED_EXPENSE, needsApproval } from "@/lib/expense-status";
+import { assertOccurrenceDue } from "@/lib/recurring-expenses";
+import { parseTzOffset } from "@/lib/local-day";
 import { buildExpensesWhere } from "@/lib/expenses-filters";
 import { parsePagination, paginatedResponse } from "@/lib/pagination";
 
@@ -20,6 +22,7 @@ export async function GET(request: Request) {
       cancelledBy: { select: { id: true, name: true } },
       decidedBy: { select: { id: true, name: true } },
       supplier: { select: { id: true, name: true } },
+      recurringExpense: { select: { id: true, name: true } },
     };
 
     if (pagination) {
@@ -113,33 +116,43 @@ export async function POST(request: Request) {
       createdById: user.sub,
     } as const;
 
-    // Vendeur au-delà du plafond des Paramètres : la dépense attend la
-    // validation d'un Admin/Modérateur et ne compte pas d'ici là. En espèces,
-    // rien ne sort encore de la caisse : la sortie se fait à la validation.
     const settings = await prisma.clinicSettings.findUnique({ where: { id: "singleton" }, select: { expenseApprovalThreshold: true } });
-    if (needsApproval(user.role, amount, settings?.expenseApprovalThreshold)) {
-      const expense = await prisma.expense.create({
-        data: { ...base, date: method === "OTHER" && body.date ? new Date(body.date) : undefined, approvalStatus: "PENDING" },
-        include,
-      });
-      return NextResponse.json(expense, { status: 201 });
-    }
+    const recurringExpenseId = typeof body.recurringExpenseId === "string" && body.recurringExpenseId ? body.recurringExpenseId : null;
+    const tzOffset = parseTzOffset(body.tzOffset === undefined ? null : String(body.tzOffset));
 
-    // « Autre » (virement, Mvola…) : simple enregistrement comptable.
-    if (method === "OTHER") {
-      const expense = await prisma.expense.create({
-        data: { ...base, date: body.date ? new Date(body.date) : undefined },
-        include,
-      });
-      return NextResponse.json(expense, { status: 201 });
-    }
-
-    // Espèces : l'argent sort du tiroir. La caisse de l'emplacement doit être
-    // ouverte (comme pour une vente), la dépense y est rattachée et datée de
-    // maintenant, et elle ne peut dépasser les espèces disponibles.
     const expense = await prisma.$transaction(async (tx) => {
+      // Dépense d'un modèle récurrent : ce mois doit être encore à enregistrer.
+      let recurring: { recurringExpenseId?: string; recurringMonth?: string } = {};
+      if (recurringExpenseId) {
+        await assertOccurrenceDue(tx, recurringExpenseId, body.recurringMonth, tzOffset);
+        recurring = { recurringExpenseId, recurringMonth: String(body.recurringMonth) };
+      }
+
+      // Vendeur au-delà du plafond des Paramètres : la dépense attend la
+      // validation d'un Admin/Modérateur et ne compte pas d'ici là. En espèces,
+      // rien ne sort encore de la caisse : la sortie se fait à la validation.
+      if (needsApproval(user.role, amount, settings?.expenseApprovalThreshold)) {
+        return tx.expense.create({
+          data: {
+            ...base,
+            ...recurring,
+            date: method === "OTHER" && body.date ? new Date(body.date) : undefined,
+            approvalStatus: "PENDING",
+          },
+          include,
+        });
+      }
+
+      // « Autre » (virement, Mvola…) : simple enregistrement comptable.
+      if (method === "OTHER") {
+        return tx.expense.create({ data: { ...base, ...recurring, date: body.date ? new Date(body.date) : undefined }, include });
+      }
+
+      // Espèces : l'argent sort du tiroir. La caisse de l'emplacement doit être
+      // ouverte (comme pour une vente), la dépense y est rattachée et datée de
+      // maintenant, et elle ne peut dépasser les espèces disponibles.
       const cashSessionId = await withdrawFromCash(tx, body.locationId, amount, "d'enregistrer une dépense en espèces");
-      return tx.expense.create({ data: { ...base, cashSessionId }, include });
+      return tx.expense.create({ data: { ...base, ...recurring, cashSessionId }, include });
     });
     return NextResponse.json(expense, { status: 201 });
   } catch (error) {

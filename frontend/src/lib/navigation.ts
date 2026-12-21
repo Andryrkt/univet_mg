@@ -74,6 +74,7 @@ export const navGroups: NavGroup[] = [
     items: [
       { to: "/depenses", label: "Dépenses", icon: ReceiptIcon, end: true },
       { to: "/depenses/rapport", label: "Rapport des dépenses", icon: ChartBarIcon },
+      { to: "/depenses/recurrentes", label: "Dépenses récurrentes", icon: RotateCcwIcon, roles: ["ADMIN", "MODERATOR"] },
       { to: "/categories-depenses", label: "Catégories de dépenses", icon: TagIcon, roles: ["ADMIN", "MODERATOR"] },
     ],
   },
