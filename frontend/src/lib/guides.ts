@@ -51,7 +51,7 @@ export const guides: Guide[] = [
       {
         target: "nav-/ventes",
         title: "Point de vente",
-        text: "C'est ici que se font les ventes : ajoutez des produits au panier, choisissez le client et le mode de paiement.",
+        text: "C'est ici que se font les ventes : ajoutez des produits au panier, choisissez le client et le mode de paiement. Le panier en cours est conservé si vous quittez la page.",
       },
       {
         target: "nav-/caisse",

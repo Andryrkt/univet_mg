@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../lib/api";
 import type { CashSession, Client, Location, Product } from "../lib/types";
@@ -14,6 +14,8 @@ import { formatAmount } from "../lib/format";
 import { expiredQuantity } from "../lib/expiry";
 import { WALK_IN_CLIENT_ID, isWalkInClient, walkInFirst } from "../lib/clients";
 import { findClientWithPhone, looksLikePhone, phoneSearchKey } from "../lib/search";
+import { clearCartDraft, loadCartDraft, saveCartDraft } from "../lib/cart-draft";
+import { useAuth } from "../context/AuthContext";
 
 const emptyClientForm = { name: "", phone: "", email: "", address: "" };
 
@@ -67,6 +69,12 @@ export function buildSellOptions(products: Product[], locationId: string): SellO
 
 export function SalesPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const userId = user?.id;
+  // Brouillon restauré au chargement (nombre de lignes reprises), et garde pour
+  // ne rien enregistrer avant cette restauration.
+  const [restoredLines, setRestoredLines] = useState(0);
+  const draftReadyRef = useRef(false);
   const [clients, setClients] = useState<Client[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [locations, setLocations] = useState<Location[]>([]);
@@ -104,14 +112,65 @@ export function SalesPage() {
         setClients(walkInFirst(c));
         // Par défaut : client de passage (vente au comptoir sans fiche).
         if (c.some((cl) => isWalkInClient(cl.id))) setClientId(WALK_IN_CLIENT_ID);
-        setProducts(p.filter((pr) => pr.isActive));
+        const activeProducts = p.filter((pr) => pr.isActive);
+        setProducts(activeProducts);
         const activeLocations = l.filter((loc) => loc.isActive);
         setLocations(activeLocations);
         setLocationId(activeLocations[0]?.id ?? "");
+
+        // Panier laissé en cours : on reprend ce qui existe encore (emplacement
+        // actif, client, animal, produits toujours vendables à cet emplacement).
+        const draft = userId ? loadCartDraft(userId) : null;
+        if (draft && activeLocations.some((loc) => loc.id === draft.locationId)) {
+          setLocationId(draft.locationId);
+          const client = c.find((cl) => cl.id === draft.clientId);
+          if (client) {
+            setClientId(client.id);
+            if (client.animals?.some((a) => a.id === draft.animalId)) setAnimalId(draft.animalId);
+          }
+          const keys = new Set(buildSellOptions(activeProducts, draft.locationId).map((o) => o.key));
+          const lines = draft.cart.filter((line) => keys.has(line.key) && Number.isInteger(line.quantity) && line.quantity > 0);
+          setCart(lines);
+          setRestoredLines(lines.length);
+          if (draft.discount?.open) {
+            setDiscountOpen(true);
+            setDiscountValue(draft.discount.value ?? "");
+            setDiscountMode(draft.discount.mode === "percent" ? "percent" : "amount");
+            setDiscountReason(draft.discount.reason ?? "");
+          }
+        }
+        draftReadyRef.current = true;
       })
       .catch((e) => setError(e instanceof ApiError ? e.message : "Erreur de chargement"))
       .finally(() => setLoading(false));
-  }, []);
+  }, [userId]);
+
+  // Enregistre le panier à chaque changement ; panier vide sans remise =
+  // brouillon effacé.
+  useEffect(() => {
+    if (!userId || !draftReadyRef.current) return;
+    if (cart.length === 0 && !discountOpen) {
+      clearCartDraft(userId);
+      return;
+    }
+    saveCartDraft(userId, {
+      locationId,
+      clientId,
+      animalId,
+      cart,
+      discount: { open: discountOpen, value: discountValue, mode: discountMode, reason: discountReason },
+    });
+  }, [userId, locationId, clientId, animalId, cart, discountOpen, discountValue, discountMode, discountReason]);
+
+  function clearCart() {
+    if (cart.length > 0 && !window.confirm("Vider le panier ?")) return;
+    setCart([]);
+    setDiscountOpen(false);
+    setDiscountValue("");
+    setDiscountMode("amount");
+    setDiscountReason("");
+    setRestoredLines(0);
+  }
 
   useEffect(() => {
     if (!locationId) {
@@ -257,6 +316,7 @@ export function SalesPage() {
           return { productId: option.productId, sellUnitId: option.sellUnitId, quantity: l.quantity };
         }),
       });
+      if (userId) clearCartDraft(userId);
       setCart([]);
       setAnimalId("");
       setDiscountOpen(false);
@@ -386,6 +446,31 @@ export function SalesPage() {
             ))}
           </Select>
         </div>
+
+        {restoredLines > 0 && cart.length > 0 && (
+          <div
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-800 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-200"
+          >
+            <span>
+              Panier en cours repris ({restoredLines} produit{restoredLines > 1 ? "s" : ""}). Les prix et le stock sont ceux d'aujourd'hui.
+            </span>
+            <button type="button" onClick={() => setRestoredLines(0)} className="font-medium underline hover:no-underline">
+              OK
+            </button>
+          </div>
+        )}
+        {cart.length > 0 && (
+          <div className="-mb-2 flex justify-end">
+            <button
+              type="button"
+              onClick={clearCart}
+              className="text-sm text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+            >
+              Vider le panier
+            </button>
+          </div>
+        )}
 
         <div data-tour="table" className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
           <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-sm">
