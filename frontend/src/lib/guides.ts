@@ -109,6 +109,11 @@ export const guides: Guide[] = [
         text: "Aujourd'hui, 7 derniers jours ou mois en cours : les chiffres juste en dessous (ventes, chiffre d'affaires, encaissé, dépenses, bénéfice) portent sur la période choisie. Caisses, créances et alertes montrent toujours la situation actuelle.",
       },
       {
+        target: "dashboard-recurring",
+        title: "Dépenses récurrentes",
+        text: "N'apparaît que s'il reste des dépenses récurrentes (loyer, salaires…) à enregistrer ce mois-ci ou en retard. « Enregistrer » ouvre la page Dépenses.",
+      },
+      {
         target: "dashboard-pending-expenses",
         title: "Dépenses à valider",
         text: "Admin et Modérateur : les dépenses de vendeurs au-delà du plafond des Paramètres qui attendent votre décision. « Valider » ouvre la liste des dépenses à valider.",
@@ -644,6 +649,11 @@ export const guides: Guide[] = [
         text: "Catégorie, emplacement, montant, mode de paiement, bénéficiaire (un fournisseur ou un nom libre : propriétaire, JIRAMA, prestataire…) et note éventuelle. Une dépense en espèces sort du tiroir : la caisse de l'emplacement doit être ouverte, le formulaire affiche les espèces disponibles et refuse un montant supérieur. Sinon, choisissez « Autre ».",
       },
       {
+        target: "expense-recurring-due",
+        title: "Dépenses récurrentes à enregistrer",
+        text: "Loyer, salaires, abonnements… : à partir du jour prévu, chaque mois non encore saisi apparaît ici (« En retard » pour un mois passé). « Enregistrer » préremplit le formulaire : vérifiez le montant puis enregistrez. Admin et Modérateur peuvent « Ignorer ce mois ».",
+      },
+      {
         target: "expense-budget",
         title: "Budget de la catégorie",
         text: "Si la catégorie choisie a un budget mensuel, le formulaire affiche ce qui a déjà été dépensé ce mois-ci et prévient si la nouvelle dépense le ferait dépasser (sans l'empêcher).",
@@ -714,6 +724,29 @@ export const guides: Guide[] = [
         target: "expense-report-categories",
         title: "Par catégorie",
         text: "Pour le mois choisi : montant de chaque catégorie (barre bleue), montant du mois précédent (repère gris) et variation. Une catégorie sans dépense ce mois-ci mais présente le mois précédent apparaît à zéro. « Tableau » ajoute la part du mois et l'écart en Ar.",
+      },
+    ],
+  },
+  {
+    id: "depenses-recurrentes",
+    path: "/depenses/recurrentes",
+    title: "Dépenses récurrentes",
+    summary: "Les dépenses de chaque mois (loyer, salaires, abonnements) avec un rappel pour les enregistrer.",
+    roles: MANAGERS,
+    steps: [
+      {
+        title: "Dépenses récurrentes",
+        text: "Un modèle par dépense mensuelle. Rien n'est enregistré automatiquement : chaque mois, un rappel propose de la saisir, en passant par les contrôles habituels (caisse ouverte pour les espèces, validation au-delà du plafond).",
+      },
+      {
+        target: "recurring-add",
+        title: "Nouvelle dépense récurrente",
+        text: "Nom, catégorie, emplacement, montant habituel, mode de paiement, bénéficiaire, jour du rappel (1 à 28) et premier mois concerné.",
+      },
+      {
+        target: "recurring-table",
+        title: "Les modèles",
+        text: "Modifiez un modèle (nouveau loyer…), désactivez-le pour suspendre ses rappels, ou supprimez-le : les dépenses déjà enregistrées sont conservées.",
       },
     ],
   },

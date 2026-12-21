@@ -45,6 +45,7 @@ export async function GET(request: Request) {
         createdBy: { select: { name: true } },
         cancelledBy: { select: { name: true } },
         decidedBy: { select: { name: true } },
+        recurringExpense: { select: { name: true } },
       },
     });
 
@@ -56,6 +57,7 @@ export async function GET(request: Request) {
       "Mode de paiement",
       "Montant (Ar)",
       "Note",
+      "Dépense récurrente",
       "N° de pièce",
       "Justificatif joint",
       "Saisie par",
@@ -79,6 +81,7 @@ export async function GET(request: Request) {
           text(METHOD_LABELS[e.method]),
           amount(e.amount),
           text(e.note),
+          text(e.recurringExpense ? `${e.recurringExpense.name} (${e.recurringMonth})` : ""),
           text(e.receiptNumber),
           text(e.receiptKey ? "Oui" : "Non"),
           text(e.createdBy.name),

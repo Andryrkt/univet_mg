@@ -84,6 +84,7 @@ model User {
   expenses              Expense[]
   cancelledExpenses     Expense[]       @relation("ExpenseCancelledBy")
   decidedExpenses       Expense[]       @relation("ExpenseDecidedBy")
+  recurringExpenses     RecurringExpense[]
   sessions              UserSession[]   @relation("UserSessionUser")
   endedSessions         UserSession[]   @relation("UserSessionEndedBy")
 }
@@ -131,6 +132,7 @@ model Location {
   batches        ProductBatch[]
   cashSessions   CashSession[]
   expenses       Expense[]
+  recurringExpenses RecurringExpense[]
   promotions     Promotion[]
   inventories    Inventory[]
 }
@@ -194,6 +196,7 @@ model Supplier {
   createdAt     DateTime        @default(now())
   purchaseOrders PurchaseOrder[]
   expenses      Expense[]
+  recurringExpenses RecurringExpense[]
 }
 
 model Product {
@@ -375,6 +378,35 @@ model Payment {
   createdAt    DateTime      @default(now())
 }
 
+// Modèle de dépense mensuelle (loyer, salaires, abonnements) : chaque mois, à
+// partir du jour prévu, un rappel propose de l'enregistrer (montant modifiable)
+// jusqu'à ce qu'une dépense soit saisie pour ce mois ou que le mois soit ignoré.
+model RecurringExpense {
+  id            String          @id @default(cuid())
+  name          String
+  categoryId    String
+  category      ExpenseCategory @relation(fields: [categoryId], references: [id])
+  locationId    String
+  location      Location        @relation(fields: [locationId], references: [id])
+  amount        Decimal         @db.Decimal(10, 2)
+  method        PaymentMethod   @default(CASH)
+  supplierId    String?
+  supplier      Supplier?       @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  payeeName     String?
+  note          String?
+  // Jour du mois (1 à 28) à partir duquel le rappel apparaît.
+  dayOfMonth    Int             @default(1)
+  // Premier mois concerné (« AAAA-MM ») et mois ignorés.
+  startMonth    String
+  skippedMonths String[]        @default([])
+  isActive      Boolean         @default(true)
+  createdById   String
+  createdBy     User            @relation(fields: [createdById], references: [id])
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  expenses      Expense[]
+}
+
 // Validation d'une dépense : sans objet (sous le plafond ou saisie par un
 // Admin/Modérateur), à valider, validée ou refusée.
 enum ExpenseApproval {
@@ -392,6 +424,7 @@ model ExpenseCategory {
   monthlyBudget Decimal? @db.Decimal(12, 2)
 
   expenses  Expense[]
+  recurringExpenses RecurringExpense[]
 }
 
 // Dépense du cabinet (loyer, salaires, transport…). Une dépense en espèces
@@ -415,6 +448,12 @@ model Expense {
   // tiroir de cette session). Vide pour « Autre » et pour les anciennes dépenses.
   cashSessionId String?
   cashSession   CashSession? @relation(fields: [cashSessionId], references: [id], onDelete: SetNull)
+
+  // Dépense issue d'un modèle récurrent, pour le mois « AAAA-MM » : le rappel
+  // de ce mois disparaît tant qu'elle n'est ni annulée ni refusée.
+  recurringExpenseId String?
+  recurringExpense   RecurringExpense? @relation(fields: [recurringExpenseId], references: [id], onDelete: SetNull)
+  recurringMonth     String?
 
   // Bénéficiaire : un fournisseur enregistré, ou un nom libre (propriétaire
   // des locaux, JIRAMA, prestataire…). L'un ou l'autre, jamais les deux.
