@@ -37,8 +37,13 @@ export function SaleTicketPrintPage() {
 
   const reference = sale.id.slice(-8).toUpperCase();
   const remaining = Number(sale.totalAmount) - Number(sale.amountPaid);
-  // Dernier encaissement (un remboursement de retour est un paiement négatif).
-  const lastPayment = [...sale.payments].reverse().find((p) => Number(p.amount) > 0);
+  // Dernier encaissement en espèces avec montant reçu, pour afficher le rendu
+  // (un remboursement de retour est un paiement négatif).
+  const lastPayment = [...sale.payments].reverse().find((p) => Number(p.amount) > 0 && p.cashReceived);
+  // Répartition par mode quand la vente a été payée en espèces et autrement.
+  const paidCash = sale.payments.filter((p) => p.method === "CASH").reduce((sum, p) => sum + Number(p.amount), 0);
+  const paidOther = sale.payments.filter((p) => p.method === "OTHER").reduce((sum, p) => sum + Number(p.amount), 0);
+  const showSplit = paidCash > 0 && paidOther > 0;
   const change = lastPayment?.cashReceived ? Number(lastPayment.cashReceived) - Number(lastPayment.amount) : 0;
 
   return (
@@ -105,6 +110,18 @@ export function SaleTicketPrintPage() {
           <span>Payé</span>
           <span>{formatAmount(sale.amountPaid)} Ar</span>
         </div>
+        {showSplit && (
+          <>
+            <div className="flex justify-between pl-2">
+              <span>dont espèces</span>
+              <span>{formatAmount(paidCash)} Ar</span>
+            </div>
+            <div className="flex justify-between pl-2">
+              <span>dont autre</span>
+              <span>{formatAmount(paidOther)} Ar</span>
+            </div>
+          </>
+        )}
         {remaining > 0 && (
           <div className="flex justify-between font-bold">
             <span>Reste dû</span>
