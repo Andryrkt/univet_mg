@@ -303,7 +303,7 @@ export type StockMovement = {
   product: Product;
   locationId: string;
   location: Location;
-  type: "PURCHASE_RECEPTION" | "SALE" | "ADJUSTMENT" | "TRANSFER_OUT" | "TRANSFER_IN" | "SALE_CANCELLATION" | "SALE_RETURN";
+  type: "PURCHASE_RECEPTION" | "SALE" | "ADJUSTMENT" | "TRANSFER_OUT" | "TRANSFER_IN" | "SALE_CANCELLATION" | "SALE_RETURN" | "INVENTORY";
   quantity: number;
   note: string | null;
   productBatch: { id: string; expiryDate: string | null } | null;
@@ -324,4 +324,52 @@ export type StockTransfer = {
   productBatch: { id: string; expiryDate: string | null } | null;
   createdBy: { id: string; name: string };
   createdAt: string;
+};
+
+export type InventoryStatus = "DRAFT" | "VALIDATED" | "CANCELLED";
+
+export type InventorySummary = {
+  id: string;
+  status: InventoryStatus;
+  note: string | null;
+  createdAt: string;
+  validatedAt: string | null;
+  cancelledAt: string | null;
+  location: { id: string; name: string };
+  category: { id: string; name: string } | null;
+  createdBy: { name: string };
+  validatedBy: { name: string } | null;
+  lineCount: number;
+  countedCount: number;
+  differenceCount: number;
+  differenceValue: number;
+};
+
+export type InventoryLine = {
+  id: string;
+  productId: string;
+  countedQuantity: number | null;
+  expiryDate: string | null;
+  expectedQuantity: number | null;
+  difference: number | null;
+  unitCost: string | null;
+  currentQuantity: number;
+  currentExpiredQuantity: number;
+  product: {
+    id: string;
+    name: string;
+    sku: string | null;
+    isActive: boolean;
+    expiryRequired: boolean;
+    purchasePrice: string;
+    unit: { name: string; symbol: string | null };
+    category: { name: string; code: string };
+  };
+};
+
+export type InventoryDetail = Omit<InventorySummary, "lineCount" | "countedCount" | "differenceCount" | "differenceValue" | "category" | "createdBy" | "validatedBy"> & {
+  category: { id: string; name: string; code: string } | null;
+  createdBy: { id: string; name: string };
+  validatedBy: { id: string; name: string } | null;
+  lines: InventoryLine[];
 };

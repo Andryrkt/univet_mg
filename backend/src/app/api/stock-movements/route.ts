@@ -12,6 +12,7 @@ const typeLabel: Record<StockMovementType, string> = {
   TRANSFER_IN: "transfert (entrée)",
   SALE_CANCELLATION: "annulation de vente",
   SALE_RETURN: "retour client",
+  INVENTORY: "inventaire",
 };
 
 export async function GET(request: Request) {

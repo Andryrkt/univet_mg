@@ -103,6 +103,17 @@ export const guideTasks: GuideTask[] = [
     ],
   },
   {
+    id: "inventaire",
+    title: "Faire un inventaire",
+    content: [
+      "Réservé aux Admins et Modérateurs. Menu Stock → « Inventaires » → « Nouvel inventaire » : choisissez l'emplacement et, si vous ne comptez qu'une partie du stock, une catégorie.",
+      "Comptez tout ce qui est sur les étagères, périmés compris, et tapez chaque quantité dans la colonne « Compté » (Entrée passe au produit suivant). Les saisies sont enregistrées automatiquement : le comptage peut se faire en plusieurs fois.",
+      "L'écart se calcule sur le stock enregistré au moment présent : évitez de vendre pendant le comptage, ou validez juste après. Pour un surplus d'un produit à date de péremption obligatoire, indiquez la date du lot trouvé.",
+      "Avant de valider, utilisez le filtre « Écarts » pour recompter les différences importantes. À la validation, le stock de chaque produit compté devient la quantité comptée ; les manques sont retirés des lots qui périment le plus tôt (périmés d'abord), les produits non comptés ne changent pas. Une validation ne peut pas être annulée.",
+      "Chaque correction apparaît dans « Mouvements de stock » avec le type « Inventaire ». La liste des inventaires garde la valeur des écarts au prix d'achat.",
+    ],
+  },
+  {
     id: "peremption",
     title: "Suivi des lots et des péremptions",
     content: [
@@ -171,7 +182,7 @@ export const guideTasks: GuideTask[] = [
         ],
         ["Catégories, Unités", "Complet", "Complet", "Non"],
         ["Fournisseurs, Commandes fournisseurs", "Complet", "Complet : commander, réceptionner, clôturer, annuler", "Non"],
-        ["Emplacements, Transferts de stock, Mouvements de stock", "Complet", "Complet", "Non"],
+        ["Emplacements, Transferts de stock, Inventaires, Mouvements de stock", "Complet", "Complet", "Non"],
         ["Point de vente", "Oui", "Oui", "Oui"],
         [
           "Historique des ventes",

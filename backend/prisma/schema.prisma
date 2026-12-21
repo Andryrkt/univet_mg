@@ -28,6 +28,13 @@ enum StockMovementType {
   TRANSFER_IN
   SALE_CANCELLATION
   SALE_RETURN
+  INVENTORY
+}
+
+enum InventoryStatus {
+  DRAFT
+  VALIDATED
+  CANCELLED
 }
 
 enum PaymentStatus {
@@ -70,6 +77,8 @@ model User {
   cancelledSales        Sale[]          @relation("SaleCancelledBy")
   saleReturns           SaleReturn[]
   promotions            Promotion[]
+  createdInventories    Inventory[]     @relation("InventoryCreatedBy")
+  validatedInventories  Inventory[]     @relation("InventoryValidatedBy")
   openedCashSessions    CashSession[]   @relation("CashSessionOpenedBy")
   closedCashSessions    CashSession[]   @relation("CashSessionClosedBy")
   expenses              Expense[]
@@ -121,6 +130,7 @@ model Location {
   cashSessions   CashSession[]
   expenses       Expense[]
   promotions     Promotion[]
+  inventories    Inventory[]
 }
 
 // Session de caisse : montant d'ouverture déclaré par un vendeur, comparé au
@@ -165,6 +175,7 @@ model Category {
   children    Category[] @relation("CategoryHierarchy")
   createdAt   DateTime   @default(now())
   products    Product[]
+  inventories Inventory[]
 
   @@unique([parentId, name])
 }
@@ -205,6 +216,7 @@ model Product {
   stockTransfers     StockTransfer[]
   batches            ProductBatch[]
   promotionItems     PromotionItem[]
+  inventoryLines     InventoryLine[]
 }
 
 // Lot reçu à une date de péremption donnée, à un emplacement donné. Permet le
@@ -510,4 +522,47 @@ model PromotionItem {
   sellUnit    ProductSellUnit? @relation(fields: [sellUnitId], references: [id], onDelete: Cascade)
   percent     Decimal?         @db.Decimal(5, 2)
   price       Decimal?         @db.Decimal(10, 2)
+}
+
+// Inventaire physique d'un emplacement (Admin/Modérateur) : on saisit les
+// quantités comptées, puis la validation ajuste le stock (mouvements INVENTORY)
+// pour chaque produit compté. Les produits non comptés restent inchangés.
+model Inventory {
+  id            String          @id @default(cuid())
+  locationId    String
+  location      Location        @relation(fields: [locationId], references: [id])
+  // Catégorie inventoriée (sous-catégories comprises) ; vide = tous les produits.
+  categoryId    String?
+  category      Category?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  status        InventoryStatus @default(DRAFT)
+  note          String?
+  createdById   String
+  createdBy     User            @relation("InventoryCreatedBy", fields: [createdById], references: [id])
+  createdAt     DateTime        @default(now())
+  validatedAt   DateTime?
+  validatedById String?
+  validatedBy   User?           @relation("InventoryValidatedBy", fields: [validatedById], references: [id])
+  cancelledAt   DateTime?
+
+  lines InventoryLine[]
+
+  @@index([locationId, status])
+}
+
+// Ligne d'inventaire : quantité comptée (null = pas encore compté). À la
+// validation : stock théorique à ce moment, écart et prix d'achat sont figés.
+model InventoryLine {
+  id               String    @id @default(cuid())
+  inventoryId      String
+  inventory        Inventory @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
+  productId        String
+  product          Product   @relation(fields: [productId], references: [id])
+  countedQuantity  Int?
+  // Date de péremption du surplus trouvé (obligatoire si le produit l'exige).
+  expiryDate       DateTime?
+  expectedQuantity Int?
+  difference       Int?
+  unitCost         Decimal?  @db.Decimal(10, 2)
+
+  @@unique([inventoryId, productId])
 }
