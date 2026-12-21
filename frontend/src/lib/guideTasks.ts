@@ -19,6 +19,7 @@ export const guideTasks: GuideTask[] = [
       "Si le client paie une partie par Mvola ou carte et le reste en espèces, choisissez « Mixte » : saisissez la part « Autre », la part en espèces est calculée (et le rendu si vous indiquez le montant reçu). Chaque part est comptée dans son mode à la clôture de caisse et apparaît sur la facture et le ticket.",
       "En paiement intégral en espèces, indiquez le montant reçu si le client vous donne plus que le total : le rendu à remettre s'affiche automatiquement.",
       "Cliquez sur « Valider la vente ». Vous êtes redirigé vers l'historique où vous pouvez imprimer la facture ou le ticket de caisse.",
+      "Le panier en cours est conservé : si vous changez de page, rechargez ou êtes déconnecté pour inactivité, vous le retrouvez (produits, client, animal, remise) en revenant au point de vente, pendant 24 h. Il est propre à chaque utilisateur. Les prix et le stock sont recalculés au retour ; un produit désactivé entre-temps est retiré. « Vider le panier » repart de zéro.",
     ],
   },
   {
