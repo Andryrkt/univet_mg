@@ -43,6 +43,10 @@ services:
       DATABASE_URL: ${DATABASE_URL}
       JWT_SECRET: ${JWT_SECRET}
       VITE_APP_ORIGIN: ${VITE_APP_ORIGIN}
+      UPLOAD_DIR: /app/uploads
+    # Justificatifs des dépenses (photos, PDF) : à sauvegarder avec la base.
+    volumes:
+      - uploads:/app/uploads
     expose:
       - "4000"
     healthcheck:
@@ -75,3 +79,4 @@ services:
 
 volumes:
   pgdata:
+  uploads:

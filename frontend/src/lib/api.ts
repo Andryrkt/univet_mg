@@ -16,10 +16,8 @@ async function send(path: string, options: RequestInit = {}): Promise<Response> 
   const response = await fetch(`${API_URL}/api${path}`, {
     ...options,
     credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
+    // Un envoi de fichier (FormData) laisse le navigateur poser son en-tête multipart.
+    headers: options.body instanceof FormData ? { ...options.headers } : { "Content-Type": "application/json", ...options.headers },
   });
 
   if (!response.ok) {
@@ -55,6 +53,10 @@ export const api = {
   put: <T,>(path: string, body?: unknown) =>
     request<T>(path, { method: "PUT", body: body !== undefined ? JSON.stringify(body) : undefined }),
   delete: <T,>(path: string) => request<T>(path, { method: "DELETE" }),
+  // Envoi multipart (fichiers joints).
+  upload: <T,>(path: string, form: FormData) => request<T>(path, { method: "POST", body: form }),
+  // Fichier renvoyé par l'API, pour l'afficher (aperçu d'un justificatif…).
+  blob: async (path: string) => (await send(path)).blob(),
   // Fichier renvoyé par l'API (export CSV…), téléchargé sous ce nom.
   download: async (path: string, filename: string) => {
     const blob = await (await send(path)).blob();

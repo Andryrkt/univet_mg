@@ -403,6 +403,14 @@ model Expense {
   cashSessionId String?
   cashSession   CashSession? @relation(fields: [cashSessionId], references: [id], onDelete: SetNull)
 
+  // Justificatif : numéro de pièce (facture, reçu…) et fichier joint (photo
+  // ou PDF), stocké hors base (lib/file-storage.ts) sous receiptKey.
+  receiptNumber String?
+  receiptKey    String?
+  receiptName   String?
+  receiptMime   String?
+  receiptSize   Int?
+
   // Annulation tracée (la dépense reste visible mais ne compte plus).
   cancelledAt   DateTime?
   cancelledById String?

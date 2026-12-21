@@ -634,9 +634,14 @@ export const guides: Guide[] = [
         text: "Catégorie, emplacement, montant, mode de paiement et note éventuelle. Une dépense en espèces sort du tiroir : la caisse de l'emplacement doit être ouverte, le formulaire affiche les espèces disponibles et refuse un montant supérieur. Sinon, choisissez « Autre ».",
       },
       {
+        target: "expense-receipt",
+        title: "Justificatif",
+        text: "Joignez la photo ou le PDF du reçu (10 Mo au maximum) et notez son numéro de pièce. Sur téléphone, la photo peut être prise directement ; une photo lourde est réduite automatiquement.",
+      },
+      {
         target: "expense-filters",
         title: "Rechercher et filtrer",
-        text: "Recherche par catégorie, emplacement, note ou auteur, et filtres par période (date de la dépense), catégorie, emplacement, mode de paiement et auteur. « Réinitialiser les filtres » efface tout.",
+        text: "Recherche par catégorie, emplacement, note, auteur ou n° de pièce, et filtres par période (date de la dépense), catégorie, emplacement, mode de paiement, auteur et justificatif (avec ou sans fichier joint). « Réinitialiser les filtres » efface tout.",
       },
       {
         target: "expense-totals",
@@ -651,7 +656,7 @@ export const guides: Guide[] = [
       {
         target: "table",
         title: "Historique",
-        text: "Toutes les dépenses enregistrées. « Annuler » retire une dépense saisie par erreur (motif obligatoire) : elle reste visible, barrée, mais ne compte plus. Un vendeur peut annuler ses propres dépenses le jour même, tant que la caisse n'est pas clôturée ; Admin et Modérateur, toujours.",
+        text: "Toutes les dépenses enregistrées. Le trombone de la colonne « Pièce » ouvre le justificatif (aperçu, téléchargement) ; l'auteur de la dépense ou un Admin/Modérateur peut y joindre, remplacer ou retirer le fichier et corriger le numéro. « Annuler » retire une dépense saisie par erreur (motif obligatoire) : elle reste visible, barrée, mais ne compte plus. Un vendeur peut annuler ses propres dépenses le jour même, tant que la caisse n'est pas clôturée ; Admin et Modérateur, toujours.",
       },
     ],
   },
