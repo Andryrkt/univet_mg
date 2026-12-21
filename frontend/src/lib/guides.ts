@@ -626,7 +626,7 @@ export const guides: Guide[] = [
       {
         target: "expense-form",
         title: "Nouvelle dépense",
-        text: "Catégorie, emplacement, montant, mode de paiement et note éventuelle. Une dépense en espèces est déduite de la caisse à sa prochaine clôture.",
+        text: "Catégorie, emplacement, montant, mode de paiement et note éventuelle. Une dépense en espèces sort du tiroir : la caisse de l'emplacement doit être ouverte, le formulaire affiche les espèces disponibles et refuse un montant supérieur. Sinon, choisissez « Autre ».",
       },
       { target: "search", title: "Rechercher", text: "Par catégorie, emplacement ou note." },
       {

@@ -155,6 +155,8 @@ model CashSession {
   closedById     String?
   closedBy       User?     @relation("CashSessionClosedBy", fields: [closedById], references: [id])
   closedAt       DateTime?
+
+  expenses       Expense[]
 }
 
 model Unit {
@@ -395,6 +397,11 @@ model Expense {
   createdById String
   createdBy   User            @relation(fields: [createdById], references: [id])
   createdAt   DateTime        @default(now())
+
+  // Caisse ouverte à laquelle une dépense en espèces est rattachée (sortie du
+  // tiroir de cette session). Vide pour « Autre » et pour les anciennes dépenses.
+  cashSessionId String?
+  cashSession   CashSession? @relation(fields: [cashSessionId], references: [id], onDelete: SetNull)
 
   // Annulation tracée (la dépense reste visible mais ne compte plus).
   cancelledAt   DateTime?

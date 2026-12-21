@@ -22,18 +22,21 @@ export async function POST(request: Request, { params }: { params: { id: string 
       if (!expense) throw new ApiError(404, "Dépense introuvable");
       if (expense.cancelledAt) throw new ApiError(409, "Cette dépense est déjà annulée");
 
-      // Caisse clôturée couvrant la date de la dépense (espèces seulement).
+      // Caisse clôturée de la dépense (espèces seulement) : celle à laquelle
+      // elle est rattachée, ou pour une ancienne dépense celle qui couvre sa date.
       const closedSession =
-        expense.method === "CASH"
-          ? await tx.cashSession.findFirst({
-              where: {
-                locationId: expense.locationId,
-                openedAt: { lte: expense.date },
-                closedAt: { not: null, gte: expense.date },
-              },
-              select: { id: true },
-            })
-          : null;
+        expense.method !== "CASH"
+          ? null
+          : expense.cashSessionId
+            ? await tx.cashSession.findFirst({ where: { id: expense.cashSessionId, closedAt: { not: null } }, select: { id: true } })
+            : await tx.cashSession.findFirst({
+                where: {
+                  locationId: expense.locationId,
+                  openedAt: { lte: expense.date },
+                  closedAt: { not: null, gte: expense.date },
+                },
+                select: { id: true },
+              });
 
       if (!isManager) {
         if (expense.createdById !== user.sub) throw new ApiError(403, "Vous ne pouvez annuler que vos propres dépenses");
