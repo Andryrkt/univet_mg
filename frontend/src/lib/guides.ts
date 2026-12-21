@@ -124,6 +124,11 @@ export const guides: Guide[] = [
         text: "Les 5 produits qui ont rapporté le plus sur les 7 ou 30 derniers jours : montant, quantité vendue (en unité de stock, ventes à la boîte converties), nombre de ventes et part du chiffre d'affaires.",
       },
       {
+        target: "dashboard-expenses",
+        title: "Dépenses par mois",
+        text: "Les dépenses des 6 derniers mois (annulées exclues) et les principales catégories du mois en cours, comparées au mois précédent (repère gris). Cliquez sur un mois pour voir ses catégories ; « Voir le rapport » ouvre le rapport complet.",
+      },
+      {
         target: "dashboard-cash",
         title: "État des caisses",
         text: "Pour chaque emplacement : caisse ouverte ou fermée. Si elle est ouverte, les espèces qui doivent s'y trouver en ce moment (fond + espèces encaissées − dépenses en espèces). Si elle est fermée, aucune vente n'est possible : ouvrez-la depuis « Caisse ».",
@@ -647,6 +652,38 @@ export const guides: Guide[] = [
         target: "table",
         title: "Historique",
         text: "Toutes les dépenses enregistrées. « Annuler » retire une dépense saisie par erreur (motif obligatoire) : elle reste visible, barrée, mais ne compte plus. Un vendeur peut annuler ses propres dépenses le jour même, tant que la caisse n'est pas clôturée ; Admin et Modérateur, toujours.",
+      },
+    ],
+  },
+  {
+    id: "rapport-depenses",
+    path: "/depenses/rapport",
+    title: "Rapport des dépenses",
+    summary: "Évolution des dépenses mois par mois et répartition par catégorie, comparée au mois précédent.",
+    steps: [
+      {
+        title: "Rapport des dépenses",
+        text: "Où part l'argent du cabinet et comment cela évolue. Les dépenses annulées ne sont pas comptées.",
+      },
+      {
+        target: "expense-report-filters",
+        title: "Emplacement et période",
+        text: "Un emplacement ou tous, sur les 6 ou 12 derniers mois (mois en cours inclus).",
+      },
+      {
+        target: "expense-report-summary",
+        title: "Le mois choisi",
+        text: "Total du mois choisi et variation par rapport au mois précédent, total du mois précédent et moyenne mensuelle de la période. Attention : le mois en cours n'est pas terminé.",
+      },
+      {
+        target: "expense-report-months",
+        title: "Dépenses par mois",
+        text: "Une colonne par mois ; survolez-la pour le détail espèces / autre et la variation. Cliquez sur un mois pour le choisir. « Tableau » affiche les mêmes chiffres en liste.",
+      },
+      {
+        target: "expense-report-categories",
+        title: "Par catégorie",
+        text: "Pour le mois choisi : montant de chaque catégorie (barre bleue), montant du mois précédent (repère gris) et variation. Une catégorie sans dépense ce mois-ci mais présente le mois précédent apparaît à zéro. « Tableau » ajoute la part du mois et l'écart en Ar.",
       },
     ],
   },

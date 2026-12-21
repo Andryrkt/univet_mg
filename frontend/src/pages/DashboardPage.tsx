@@ -6,6 +6,7 @@ import { formatExpiryDate } from "../lib/expiry";
 import type { Location } from "../lib/types";
 import { SalesTrendChart } from "../components/dashboard/SalesTrendChart";
 import { TopProducts } from "../components/dashboard/TopProducts";
+import { ExpensesMonthCard } from "../components/dashboard/ExpensesMonthCard";
 
 function StatCard({
   label,
@@ -264,6 +265,8 @@ export function DashboardPage() {
         </div>
         <TopProducts locationId={locationId} />
       </div>
+
+      <ExpensesMonthCard locationId={locationId} />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div data-tour="dashboard-cash" className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
