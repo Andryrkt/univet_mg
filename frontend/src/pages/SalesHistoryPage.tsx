@@ -30,6 +30,14 @@ const statusClass: Record<Sale["paymentStatus"], string> = {
   UNPAID: "bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-300",
 };
 
+type SalesTotals = {
+  salesCount: number;
+  totalAmount: number;
+  amountPaid: number;
+  due: number;
+  cancelledCount: number;
+};
+
 const filterSelectClass =
   "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-900 focus:border-slate-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100";
 
@@ -67,6 +75,7 @@ export function SalesHistoryPage() {
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
+  const [totals, setTotals] = useState<SalesTotals | null>(null);
 
   const [paymentAmount, setPaymentAmount] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<"CASH" | "OTHER">("CASH");
@@ -97,8 +106,9 @@ export function SalesHistoryPage() {
       if (statusFilter) params.set("status", statusFilter);
       if (locationFilter) params.set("locationId", locationFilter);
       if (sellerFilter) params.set("sellerId", sellerFilter);
-      const data = await api.get<Paginated<Sale>>(`/sales?${params.toString()}`);
+      const data = await api.get<Paginated<Sale> & { totals?: SalesTotals }>(`/sales?${params.toString()}`);
       setSales(data.items);
+      setTotals(data.totals ?? null);
       setTotal(data.total);
       setTotalPages(data.totalPages);
       return data.items;
@@ -348,6 +358,27 @@ export function SalesHistoryPage() {
       </div>
 
       {error && <p className="rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
+
+      {totals && (
+        <section data-tour="sales-totals" aria-label="Totaux de la sélection" className="space-y-1">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <TotalTile label={hasFilters ? "Ventes sélectionnées" : "Ventes"} value={String(totals.salesCount)} />
+            <TotalTile label="Montant total" value={`${formatAmount(totals.totalAmount)} Ar`} />
+            <TotalTile label="Encaissé" value={`${formatAmount(totals.amountPaid)} Ar`} />
+            <TotalTile
+              label="Reste dû"
+              value={`${formatAmount(totals.due)} Ar`}
+              emphasis={totals.due > 0}
+            />
+          </div>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Sur toutes les pages de la sélection
+            {totals.cancelledCount > 0
+              ? ` · ${totals.cancelledCount} vente${totals.cancelledCount > 1 ? "s" : ""} annulée${totals.cancelledCount > 1 ? "s" : ""} non comptée${totals.cancelledCount > 1 ? "s" : ""} dans les montants`
+              : ""}
+          </p>
+        </section>
+      )}
 
       <TableContainer scrollKey={page}>
         <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-sm">
@@ -694,6 +725,21 @@ export function SalesHistoryPage() {
           </div>
         )}
       </Modal>
+    </div>
+  );
+}
+
+function TotalTile({ label, value, emphasis = false }: { label: string; value: string; emphasis?: boolean }) {
+  return (
+    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
+      <p className="text-xs text-slate-500 dark:text-slate-400">{label}</p>
+      <p
+        className={`text-lg font-semibold tabular-nums ${
+          emphasis ? "text-amber-700 dark:text-amber-300" : "text-slate-900 dark:text-slate-100"
+        }`}
+      >
+        {value}
+      </p>
     </div>
   );
 }

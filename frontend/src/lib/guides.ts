@@ -388,6 +388,11 @@ export const guides: Guide[] = [
         text: "« Avec reste dû » regroupe les ventes partielles et impayées : pratique pour relancer les clients. Les filtres se combinent ; « Réinitialiser les filtres » les efface tous.",
       },
       {
+        target: "sales-totals",
+        title: "Totaux de la sélection",
+        text: "Nombre de ventes, montant total, encaissé et reste dû calculés sur toutes les pages qui correspondent aux filtres. Les ventes annulées ne sont pas comptées dans les montants.",
+      },
+      {
         target: "table",
         title: "Les ventes",
         text: "Un badge signale les ventes partiellement payées ou impayées. Cliquez sur une vente pour l'ouvrir : enregistrer un paiement, ajouter des produits, imprimer la facture ou le ticket, ou l'annuler (Admin et Modérateur).",
