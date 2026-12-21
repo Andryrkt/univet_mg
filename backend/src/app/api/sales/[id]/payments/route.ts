@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { saleDetailInclude } from "@/lib/sale-include";
 import { requireRole, ApiError, handleApiError } from "@/lib/api-helpers";
 import { requireOpenCashSession } from "@/lib/open-cash-session";
 
@@ -51,14 +52,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
           paymentStatus,
           payments: { create: [{ amount, method, cashReceived, note: body.note || null, createdById: user.sub }] },
         },
-        include: {
-          client: true,
-          seller: { select: { id: true, name: true } },
-          location: true,
-          items: { include: { product: true } },
-          payments: { include: { createdBy: { select: { id: true, name: true } } }, orderBy: { createdAt: "asc" } },
-          cancelledBy: { select: { id: true, name: true } },
-        },
+        include: saleDetailInclude,
       });
     }, { timeout: 15000 });
 

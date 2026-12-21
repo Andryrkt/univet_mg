@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { saleDetailInclude } from "@/lib/sale-include";
 import { requireRole, ApiError, handleApiError } from "@/lib/api-helpers";
 import { consumeBatchesFefo, getExpiredQuantity } from "@/lib/stock-batches";
 import { requireOpenCashSession } from "@/lib/open-cash-session";
@@ -15,14 +16,7 @@ export async function GET(request: Request) {
     const pagination = parsePagination(searchParams);
     const where = buildSalesWhere(searchParams);
 
-    const include = {
-      client: true,
-      seller: { select: { id: true, name: true } },
-      location: true,
-      items: { include: { product: true } },
-      payments: { include: { createdBy: { select: { id: true, name: true } } }, orderBy: { createdAt: "asc" as const } },
-      cancelledBy: { select: { id: true, name: true } },
-    };
+    const include = saleDetailInclude;
 
     if (pagination) {
       // Totaux de toute la sélection (pas seulement la page affichée). Les
@@ -86,6 +80,7 @@ export async function POST(request: Request) {
         unitLabel: string;
         unitPrice: Prisma.Decimal;
         subtotal: Prisma.Decimal;
+        baseQuantity: number;
       }[] = [];
       const stockUpdates: { productId: string; baseQuantity: number }[] = [];
 
@@ -137,6 +132,7 @@ export async function POST(request: Request) {
           unitLabel,
           unitPrice,
           subtotal,
+          baseQuantity,
         });
         stockUpdates.push({ productId: item.productId, baseQuantity });
       }
@@ -180,14 +176,7 @@ export async function POST(request: Request) {
             ? { create: [{ amount: amountPaid, method, cashReceived, createdById: user.sub }] }
             : undefined,
         },
-        include: {
-          client: true,
-          seller: { select: { id: true, name: true } },
-          location: true,
-          items: { include: { product: true } },
-          payments: { include: { createdBy: { select: { id: true, name: true } } }, orderBy: { createdAt: "asc" } },
-          cancelledBy: { select: { id: true, name: true } },
-        },
+        include: saleDetailInclude,
       });
 
       for (const update of stockUpdates) {

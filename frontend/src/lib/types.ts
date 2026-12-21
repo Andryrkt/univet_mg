@@ -165,6 +165,25 @@ export type SaleItem = {
   unitLabel: string;
   unitPrice: string;
   subtotal: string;
+  // Quantité rapportée par le client (déjà déduite de quantity et subtotal).
+  returnedQuantity: number;
+};
+
+export type SaleReturn = {
+  id: string;
+  amount: string;
+  refundAmount: string;
+  refundMethod: PaymentMethod | null;
+  reason: string | null;
+  createdBy: { id: string; name: string };
+  createdAt: string;
+  items: {
+    id: string;
+    saleItemId: string;
+    quantity: number;
+    amount: string;
+    saleItem: { unitLabel: string; unitPrice: string; product: { name: string } };
+  }[];
 };
 
 export type PaymentMethod = "CASH" | "OTHER";
@@ -220,6 +239,7 @@ export type Sale = {
   cancelledAt: string | null;
   cancelledBy: { id: string; name: string } | null;
   cancelReason: string | null;
+  returns?: SaleReturn[];
 };
 
 export type ClinicSettings = {
@@ -246,7 +266,7 @@ export type StockMovement = {
   product: Product;
   locationId: string;
   location: Location;
-  type: "PURCHASE_RECEPTION" | "SALE" | "ADJUSTMENT" | "TRANSFER_OUT" | "TRANSFER_IN" | "SALE_CANCELLATION";
+  type: "PURCHASE_RECEPTION" | "SALE" | "ADJUSTMENT" | "TRANSFER_OUT" | "TRANSFER_IN" | "SALE_CANCELLATION" | "SALE_RETURN";
   quantity: number;
   note: string | null;
   productBatch: { id: string; expiryDate: string | null } | null;

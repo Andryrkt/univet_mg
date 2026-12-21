@@ -95,6 +95,12 @@ export function SalesHistoryPage() {
 
   const [cancelSaving, setCancelSaving] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
+  const [returnOpen, setReturnOpen] = useState(false);
+  const [returnQuantities, setReturnQuantities] = useState<Record<string, string>>({});
+  const [returnReason, setReturnReason] = useState("");
+  const [returnMethod, setReturnMethod] = useState<"CASH" | "OTHER">("CASH");
+  const [returnSaving, setReturnSaving] = useState(false);
+  const [returnError, setReturnError] = useState<string | null>(null);
 
   // Filtres actifs, communs à la liste et à l'export CSV.
   function filterParams(): URLSearchParams {
@@ -164,6 +170,11 @@ export function SalesHistoryPage() {
     setAddCashReceived("");
     setAddError(null);
     setCancelError(null);
+    setReturnOpen(false);
+    setReturnQuantities({});
+    setReturnReason("");
+    setReturnMethod("CASH");
+    setReturnError(null);
   }
 
   const highlightAppliedRef = useRef(false);
@@ -288,6 +299,51 @@ export function SalesHistoryPage() {
       setAddError(e instanceof ApiError ? e.message : "Erreur lors de l'ajout");
     } finally {
       setAddSaving(false);
+    }
+  }
+
+  // Retour partiel : valeur reprise et effet sur l'argent, calculés comme le serveur.
+  const returnLines = selected
+    ? selected.items
+        .map((item) => ({ item, quantity: Math.min(Math.max(Math.floor(Number(returnQuantities[item.id]) || 0), 0), item.quantity) }))
+        .filter((l) => l.quantity > 0)
+    : [];
+  const returnAmount = returnLines.reduce((sum, l) => sum + Number(l.item.unitPrice) * l.quantity, 0);
+  const returnNewTotal = selected ? Number(selected.totalAmount) - returnAmount : 0;
+  const returnRefund = selected ? Math.max(0, Number(selected.amountPaid) - returnNewTotal) : 0;
+  const returnKeepsSomething = selected
+    ? selected.items.reduce((sum, item) => sum + item.quantity, 0) > returnLines.reduce((sum, l) => sum + l.quantity, 0)
+    : false;
+
+  async function handleReturn(e: FormEvent) {
+    e.preventDefault();
+    if (!selected || returnLines.length === 0) return;
+    if (!returnKeepsSomething) {
+      setReturnError("Le client rapporte tous les produits : annulez plutôt la vente.");
+      return;
+    }
+    const summary =
+      returnRefund > 0
+        ? `Reprendre ces produits et rembourser ${formatAmount(returnRefund)} Ar au client ?`
+        : "Reprendre ces produits ? Le reste dû du client sera réduit d'autant.";
+    if (!confirm(summary)) return;
+    setReturnSaving(true);
+    setReturnError(null);
+    try {
+      const updated = await api.post<Sale>(`/sales/${selected.id}/returns`, {
+        items: returnLines.map((l) => ({ saleItemId: l.item.id, quantity: l.quantity })),
+        reason: returnReason || undefined,
+        refundMethod: returnMethod,
+      });
+      setSelected(updated);
+      setReturnOpen(false);
+      setReturnQuantities({});
+      setReturnReason("");
+      await Promise.all([load(), loadProducts()]);
+    } catch (err) {
+      setReturnError(err instanceof ApiError ? err.message : "Erreur lors du retour");
+    } finally {
+      setReturnSaving(false);
     }
   }
 
@@ -507,7 +563,7 @@ export function SalesHistoryPage() {
               <p className="rounded-lg bg-slate-100 dark:bg-slate-800 px-3 py-2 text-sm text-slate-600 dark:text-slate-400">
                 Vente annulée le {new Date(selected.cancelledAt).toLocaleString()} par {selected.cancelledBy?.name}
                 {selected.cancelReason ? ` — ${selected.cancelReason}` : ""}
-                {Number(selected.amountPaid) > 0 ? ` (${formatAmount(selected.amountPaid)} Ar avaient été encaissés — à rembourser si nécessaire)` : ""}
+                {Number(selected.amountPaid) > 0 ? ` (${formatAmount(selected.amountPaid)} Ar restaient encaissés — à rembourser si nécessaire)` : ""}
               </p>
             )}
 
@@ -516,6 +572,11 @@ export function SalesHistoryPage() {
                 <li key={item.id} className="flex items-center justify-between py-2">
                   <span className="text-slate-700 dark:text-slate-300">
                     {item.product.name} × {item.quantity} {item.unitLabel}
+                    {item.returnedQuantity > 0 && (
+                      <span className="ml-2 text-xs text-slate-500 dark:text-slate-400">
+                        ({item.returnedQuantity} retourné{item.returnedQuantity > 1 ? "s" : ""})
+                      </span>
+                    )}
                   </span>
                   <span className="font-medium text-slate-900 dark:text-slate-100">{formatAmount(item.subtotal)} Ar</span>
                 </li>
@@ -552,6 +613,7 @@ export function SalesHistoryPage() {
                       <li key={p.id} className="flex items-center justify-between">
                         <span>
                           {new Date(p.createdAt).toLocaleString()} · {p.createdBy.name} ·{" "}
+                          {Number(p.amount) < 0 ? "Remboursement " : ""}
                           {p.method === "CASH" ? "Espèces" : "Autre"}
                           {p.cashReceived && (
                             <>
@@ -568,6 +630,25 @@ export function SalesHistoryPage() {
                 </ul>
               )}
             </div>
+
+            {selected.returns && selected.returns.length > 0 && (
+              <div className="space-y-1 rounded-lg border border-slate-200 dark:border-slate-800 p-3 text-xs text-slate-600 dark:text-slate-400">
+                <p className="text-sm font-medium text-slate-700 dark:text-slate-300">Retours</p>
+                {selected.returns.map((r) => (
+                  <div key={r.id}>
+                    <p>
+                      {new Date(r.createdAt).toLocaleString()} · {r.createdBy.name} ·{" "}
+                      {r.items.map((i) => `${i.quantity} ${i.saleItem.unitLabel} ${i.saleItem.product.name}`).join(", ")} ·{" "}
+                      {formatAmount(r.amount)} Ar repris
+                      {Number(r.refundAmount) > 0
+                        ? ` · ${formatAmount(r.refundAmount)} Ar remboursés (${r.refundMethod === "OTHER" ? "Autre" : "Espèces"})`
+                        : ""}
+                    </p>
+                    {r.reason && <p className="italic">« {r.reason} »</p>}
+                  </div>
+                ))}
+              </div>
+            )}
 
             {selected.paymentStatus !== "PAID" && !selected.cancelledAt && (
               <form onSubmit={handleRecordPayment} className="space-y-2 border-t border-slate-200 dark:border-slate-800 pt-3">
@@ -744,6 +825,108 @@ export function SalesHistoryPage() {
                   {addSaving ? "Ajout…" : "Ajouter à la vente"}
                 </Button>
               </form>
+            )}
+
+            {canManage && !selected.cancelledAt && (
+              <div data-tour="sale-return" className="space-y-2 border-t border-slate-200 dark:border-slate-800 pt-3">
+                {!returnOpen ? (
+                  <Button type="button" variant="secondary" className="w-full" onClick={() => setReturnOpen(true)}>
+                    Retour de produits
+                  </Button>
+                ) : (
+                  <form onSubmit={handleReturn} className="space-y-2">
+                    <p className="flex items-center gap-1.5 text-sm font-medium text-slate-700 dark:text-slate-300">
+                      Retour de produits
+                      <HelpTooltip text="Le client rapporte une partie des produits : indiquez les quantités reprises. Le stock est remis dans les lots d'origine et le total de la vente baisse. Si le client avait déjà payé plus que le nouveau total, la différence lui est remboursée (caisse ouverte obligatoire) ; sinon son reste dû diminue." />
+                    </p>
+                    {returnError && (
+                      <p className="rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{returnError}</p>
+                    )}
+                    <ul className="space-y-1">
+                      {selected.items
+                        .filter((item) => item.quantity > 0)
+                        .map((item) => (
+                          <li key={item.id} className="flex items-center justify-between gap-3 text-sm text-slate-700 dark:text-slate-300">
+                            <span>
+                              {item.product.name}
+                              <span className="ml-1 text-xs text-slate-500 dark:text-slate-400">
+                                (sur {item.quantity} {item.unitLabel} à {formatAmount(item.unitPrice)} Ar)
+                              </span>
+                            </span>
+                            <input
+                              type="number"
+                              min={0}
+                              max={item.quantity}
+                              step={1}
+                              inputMode="numeric"
+                              aria-label={`Quantité de ${item.product.name} reprise`}
+                              placeholder="0"
+                              value={returnQuantities[item.id] ?? ""}
+                              onChange={(e) => setReturnQuantities((q) => ({ ...q, [item.id]: e.target.value }))}
+                              className="w-20 rounded-lg border border-slate-300 bg-white px-2 py-1 text-right text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                            />
+                          </li>
+                        ))}
+                    </ul>
+                    {returnAmount > 0 && (
+                      <div className="space-y-1 rounded-lg bg-slate-50 dark:bg-slate-950 p-2 text-sm text-slate-700 dark:text-slate-300">
+                        <p className="flex justify-between">
+                          <span>Valeur reprise</span>
+                          <span>{formatAmount(returnAmount)} Ar</span>
+                        </p>
+                        <p className="flex justify-between">
+                          <span>Nouveau total de la vente</span>
+                          <span>{formatAmount(returnNewTotal)} Ar</span>
+                        </p>
+                        {returnRefund > 0 ? (
+                          <>
+                            <p className="flex justify-between font-semibold text-slate-900 dark:text-slate-100">
+                              <span>À rembourser au client</span>
+                              <span>{formatAmount(returnRefund)} Ar</span>
+                            </p>
+                            <div className="flex gap-4">
+                              <label className="flex items-center gap-2">
+                                <input type="radio" name="returnMethod" checked={returnMethod === "CASH"} onChange={() => setReturnMethod("CASH")} />
+                                Espèces
+                              </label>
+                              <label className="flex items-center gap-2">
+                                <input type="radio" name="returnMethod" checked={returnMethod === "OTHER"} onChange={() => setReturnMethod("OTHER")} />
+                                Autre (Mvola, carte…)
+                              </label>
+                            </div>
+                          </>
+                        ) : (
+                          <p className="flex justify-between">
+                            <span>Reste dû après retour</span>
+                            <span>{formatAmount(Math.max(0, returnNewTotal - Number(selected.amountPaid)))} Ar</span>
+                          </p>
+                        )}
+                        {!returnKeepsSomething && (
+                          <p className="text-amber-700 dark:text-amber-300">Tous les produits sont repris : annulez plutôt la vente.</p>
+                        )}
+                      </div>
+                    )}
+                    <Input label="Motif (optionnel)" value={returnReason} onChange={(e) => setReturnReason(e.target.value)} />
+                    <div className="flex gap-2">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        className="flex-1"
+                        onClick={() => {
+                          setReturnOpen(false);
+                          setReturnQuantities({});
+                          setReturnError(null);
+                        }}
+                      >
+                        Fermer
+                      </Button>
+                      <Button type="submit" className="flex-1" disabled={returnSaving || returnAmount <= 0 || !returnKeepsSomething}>
+                        {returnSaving ? "Enregistrement…" : "Enregistrer le retour"}
+                      </Button>
+                    </div>
+                  </form>
+                )}
+              </div>
             )}
 
             {canManage && !selected.cancelledAt && (

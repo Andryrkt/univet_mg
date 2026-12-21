@@ -219,6 +219,8 @@ async function seedSampleData(adminId: string) {
           unitLabel: l.unitLabel,
           unitPrice: l.product.sellingPrice,
           subtotal: Number(l.product.sellingPrice) * l.quantity,
+          // Lignes d'exemple vendues dans l'unité de stock du produit.
+          baseQuantity: l.quantity,
         })),
       },
     },

@@ -36,7 +36,7 @@ export async function GET(request: Request) {
         ), qty AS (
           SELECT m."productId", SUM(-m."quantity") AS "quantity"
           FROM "StockMovement" m JOIN "Sale" s ON s."id" = m."referenceId"
-          WHERE m."type" = 'SALE' AND m."referenceType" = 'Sale'
+          WHERE m."type" IN ('SALE', 'SALE_RETURN') AND m."referenceType" = 'Sale'
             AND s."cancelledAt" IS NULL AND s."createdAt" >= ${start} AND s."createdAt" < ${end} ${saleLocationSql}
           GROUP BY m."productId"
         )
