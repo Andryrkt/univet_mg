@@ -763,6 +763,15 @@ export function SalesPage() {
               ))}
             </Select>
           )}
+          {cart.some((l) => l.key.startsWith("service:")) && (
+            <p data-tour="sale-animal-care" className="text-xs text-slate-500 dark:text-slate-400">
+              {animalId
+                ? "Les soins de cette vente seront ajoutés à l'historique de soins de l'animal choisi."
+                : clientAnimals.length > 0
+                  ? "Choisissez l'animal concerné pour ajouter les soins de cette vente à son historique de soins."
+                  : "Pour garder un historique de soins, enregistrez l'animal sur la fiche du client puis choisissez-le dans la vente."}
+            </p>
+          )}
           {balance &&
             (balance.total > 0 ? (
               <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">

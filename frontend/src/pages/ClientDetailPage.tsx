@@ -182,7 +182,9 @@ export function ClientDetailPage() {
           <ul className="divide-y divide-slate-100 dark:divide-slate-800">
             {client.animals.map((a) => (
               <li key={a.id} className="py-2 text-sm">
-                <span className="font-medium text-slate-800 dark:text-slate-200">{a.name}</span>
+                <Link to={`/animaux/${a.id}`} className="font-medium text-slate-800 underline-offset-2 hover:underline dark:text-slate-200">
+                  {a.name}
+                </Link>
                 <span className="text-slate-500 dark:text-slate-400">
                   {" "}
                   — {a.species}

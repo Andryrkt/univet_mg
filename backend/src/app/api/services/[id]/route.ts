@@ -25,7 +25,13 @@ export async function PATCH(request: Request, { params }: { params: { id: string
 export async function DELETE(request: Request, { params }: { params: { id: string } }) {
   try {
     await requireRole(request, ["ADMIN", "MODERATOR"]);
-    const lines = await prisma.saleItem.count({ where: { serviceId: params.id } });
+    const [lines, records] = await Promise.all([
+      prisma.saleItem.count({ where: { serviceId: params.id } }),
+      prisma.careRecord.count({ where: { serviceId: params.id } }),
+    ]);
+    if (records > 0 && lines === 0) {
+      throw new ApiError(409, `Ce soin figure dans ${records} fiche${records > 1 ? "s" : ""} de soin d'animaux : désactivez-le plutôt que de le supprimer.`);
+    }
     if (lines > 0) {
       throw new ApiError(409, `Ce soin figure dans ${lines} ligne${lines > 1 ? "s" : ""} de vente : désactivez-le plutôt que de le supprimer.`);
     }

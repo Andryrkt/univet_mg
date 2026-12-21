@@ -650,6 +650,32 @@ export const guides: Guide[] = [
     ],
   },
   {
+    id: "animal-detail",
+    path: "/animaux/:id",
+    title: "Fiche animal",
+    summary: "L'historique de soins d'un animal, son poids et ses achats.",
+    howToOpen: "Cliquez sur le nom d'un animal dans la fiche de son propriétaire (page Clients).",
+    steps: [
+      { title: "Fiche animal", text: "L'espèce, la race, l'âge et le propriétaire de l'animal, puis son historique de soins et ses achats." },
+      {
+        target: "animal-summary",
+        title: "En un coup d'œil",
+        text: "Le dernier poids enregistré (et l'écart avec la pesée précédente), le nombre de soins et d'achats.",
+      },
+      {
+        target: "add",
+        title: "Ajouter une fiche",
+        text: "Pour un contrôle, une pesée ou un soin fait sans vente : date, soin du catalogue ou intitulé libre, qui l'a réalisé, poids, température, motif, diagnostic, traitement et notes.",
+      },
+      {
+        target: "animal-care",
+        title: "Historique de soins",
+        text: "Du plus récent au plus ancien. Un soin vendu pour cet animal crée sa fiche automatiquement (« facturé ») : cliquez sur « À compléter » pour noter le poids, la température, le diagnostic et le traitement. Une fiche facturée ne se supprime pas ; si la vente est annulée, une fiche vide disparaît et une fiche complétée reste, marquée « vente annulée ».",
+      },
+      { target: "animal-purchases", title: "Achats", text: "Les ventes où cet animal a été choisi, avec les produits et les soins ; cliquez pour ouvrir la vente." },
+    ],
+  },
+  {
     id: "client-detail",
     path: "/clients/:id",
     title: "Fiche client",
@@ -662,7 +688,11 @@ export const guides: Guide[] = [
         title: "Client fidèle",
         text: "Admins et Modérateurs : « Marquer comme fidèle » avec un pourcentage. La remise s'applique ensuite d'office au point de vente, dans tous les emplacements, sauf si une promotion est plus avantageuse.",
       },
-      { target: "client-animals", title: "Animaux", text: "Ajoutez ses animaux : nom, espèce, race et notes." },
+      {
+        target: "client-animals",
+        title: "Animaux",
+        text: "Ajoutez ses animaux : nom, espèce, race et notes. Cliquez sur le nom d'un animal pour ouvrir sa fiche et son historique de soins.",
+      },
       {
         target: "client-purchases",
         title: "Historique des achats",

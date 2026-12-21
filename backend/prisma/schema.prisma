@@ -87,6 +87,8 @@ model User {
   recurringExpenses     RecurringExpense[]
   sessions              UserSession[]   @relation("UserSessionUser")
   endedSessions         UserSession[]   @relation("UserSessionEndedBy")
+  performedCareRecords  CareRecord[]    @relation("CareRecordPerformedBy")
+  createdCareRecords    CareRecord[]    @relation("CareRecordCreatedBy")
 }
 
 // Une ligne par connexion : sert au suivi des utilisateurs connectés (page Connexions).
@@ -304,7 +306,39 @@ model Animal {
   notes     String?
   createdAt DateTime  @default(now())
 
-  sales Sale[]
+  sales       Sale[]
+  careRecords CareRecord[]
+}
+
+// Historique de soins d'un animal : un soin vendu pour lui (créé à la vente,
+// lié à la ligne de vente) ou une observation saisie à la main (contrôle,
+// pesée…). Les observations cliniques se complètent après coup.
+model CareRecord {
+  id            String     @id @default(cuid())
+  animalId      String
+  animal        Animal     @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  date          DateTime   @default(now())
+  // Soin du catalogue, et ligne de vente qui l'a facturé (une seule fiche par ligne).
+  serviceId     String?
+  service       Service?   @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  saleItemId    String?    @unique
+  saleItem      SaleItem?  @relation(fields: [saleItemId], references: [id], onDelete: SetNull)
+  // Intitulé libre (« Contrôle », « Pesée »…) quand ce n'est pas un soin du catalogue.
+  title         String?
+  performedById String?
+  performedBy   User?      @relation("CareRecordPerformedBy", fields: [performedById], references: [id], onDelete: SetNull)
+  weightKg      Decimal?   @db.Decimal(6, 2)
+  temperature   Decimal?   @db.Decimal(4, 1)
+  reason        String?
+  diagnosis     String?
+  treatment     String?
+  notes         String?
+  createdById   String
+  createdBy     User       @relation("CareRecordCreatedBy", fields: [createdById], references: [id])
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  @@index([animalId, date])
 }
 
 model PurchaseOrder {
@@ -518,6 +552,7 @@ model SaleItem {
   returnedQuantity Int                 @default(0)
 
   returnItems SaleReturnItem[]
+  careRecord  CareRecord?
 }
 
 // Retour partiel : produits rapportés par le client après la vente. Le stock
@@ -616,7 +651,8 @@ model Service {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  saleItems SaleItem[]
+  saleItems   SaleItem[]
+  careRecords CareRecord[]
 }
 
 // Promotion : remise sur des produits pendant une période (dates incluses),
