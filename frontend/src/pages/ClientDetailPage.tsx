@@ -108,6 +108,14 @@ export function ClientDetailPage() {
                   — {a.species}
                   {a.breed ? ` (${a.breed})` : ""}
                 </span>
+                {(() => {
+                  const count = client.sales.filter((s) => !s.cancelledAt && s.animal?.id === a.id).length;
+                  return count > 0 ? (
+                    <span className="ml-2 text-xs text-slate-500 dark:text-slate-400">
+                      · {count} achat{count > 1 ? "s" : ""}
+                    </span>
+                  ) : null;
+                })()}
               </li>
             ))}
           </ul>
@@ -128,6 +136,7 @@ export function ClientDetailPage() {
                 >
                   <span className="text-slate-700 dark:text-slate-300">
                     {new Date(s.createdAt).toLocaleString()}
+                    {s.animal && <span className="ml-2 text-xs text-slate-500 dark:text-slate-400">pour {s.animal.name}</span>}
                     {s.cancelledAt ? (
                       <span className="ml-2 text-xs text-slate-400 dark:text-slate-500">annulée</span>
                     ) : (

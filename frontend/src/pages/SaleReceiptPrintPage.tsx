@@ -78,6 +78,11 @@ export function SaleReceiptPrintPage() {
             <p className="text-sm text-slate-600">{sale.client.phone}</p>
             {sale.client.email && <p className="text-sm text-slate-600">{sale.client.email}</p>}
             {sale.client.address && <p className="text-sm text-slate-600">{sale.client.address}</p>}
+            {sale.animal && (
+              <p className="text-sm text-slate-600">
+                Animal : {sale.animal.name} ({sale.animal.species})
+              </p>
+            )}
           </div>
           <div>
             <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">Vente</p>

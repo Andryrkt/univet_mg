@@ -95,6 +95,8 @@ export function SalesHistoryPage() {
 
   const [cancelSaving, setCancelSaving] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
+  const [animalSaving, setAnimalSaving] = useState(false);
+  const [animalError, setAnimalError] = useState<string | null>(null);
   const [returnOpen, setReturnOpen] = useState(false);
   const [returnQuantities, setReturnQuantities] = useState<Record<string, string>>({});
   const [returnReason, setReturnReason] = useState("");
@@ -170,6 +172,7 @@ export function SalesHistoryPage() {
     setAddCashReceived("");
     setAddError(null);
     setCancelError(null);
+    setAnimalError(null);
     setReturnOpen(false);
     setReturnQuantities({});
     setReturnReason("");
@@ -302,6 +305,21 @@ export function SalesHistoryPage() {
     }
   }
 
+  async function handleChangeAnimal(animalId: string) {
+    if (!selected) return;
+    setAnimalSaving(true);
+    setAnimalError(null);
+    try {
+      const updated = await api.patch<Sale>(`/sales/${selected.id}`, { animalId: animalId || null });
+      setSelected(updated);
+      await load();
+    } catch (e) {
+      setAnimalError(e instanceof ApiError ? e.message : "Erreur lors du changement d'animal");
+    } finally {
+      setAnimalSaving(false);
+    }
+  }
+
   // Retour partiel : valeur reprise et effet sur l'argent, calculés comme le serveur.
   const returnLines = selected
     ? selected.items
@@ -386,7 +404,7 @@ export function SalesHistoryPage() {
       </div>
 
       <div className="flex flex-wrap items-end gap-3">
-        <SearchInput value={search} onChange={setSearch} placeholder="Rechercher par client, emplacement, vendeur…" className="max-w-sm" />
+        <SearchInput value={search} onChange={setSearch} placeholder="Rechercher par client, animal, emplacement, vendeur…" className="max-w-sm" />
         <div data-tour="sales-dates" className="flex flex-wrap items-end gap-3">
           <Input
             label={
@@ -505,7 +523,10 @@ export function SalesHistoryPage() {
                   className={`cursor-pointer transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50 ${s.cancelledAt ? "opacity-50" : ""}`}
                 >
                   <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{new Date(s.createdAt).toLocaleString()}</td>
-                  <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{s.client.name}</td>
+                  <td className="px-4 py-2 text-slate-700 dark:text-slate-300">
+                    {s.client.name}
+                    {s.animal && <span className="block text-xs text-slate-500 dark:text-slate-400">pour {s.animal.name}</span>}
+                  </td>
                   <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{s.location.name}</td>
                   <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{s.seller.name}</td>
                   <td className="px-4 py-2">
@@ -558,6 +579,31 @@ export function SalesHistoryPage() {
                 </Link>
               </div>
             </div>
+
+            {!selected.cancelledAt && (selected.client.animals?.length ?? 0) > 0 ? (
+              <Select
+                label="Animal concerné"
+                value={selected.animalId ?? ""}
+                onChange={(e) => handleChangeAnimal(e.target.value)}
+                disabled={animalSaving}
+              >
+                <option value="">Aucun en particulier</option>
+                {selected.client.animals.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name} — {a.species}
+                  </option>
+                ))}
+              </Select>
+            ) : (
+              selected.animal && (
+                <p className="text-sm text-slate-600 dark:text-slate-400">
+                  Animal concerné : {selected.animal.name} ({selected.animal.species})
+                </p>
+              )
+            )}
+            {animalError && (
+              <p className="rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{animalError}</p>
+            )}
 
             {selected.cancelledAt && (
               <p className="rounded-lg bg-slate-100 dark:bg-slate-800 px-3 py-2 text-sm text-slate-600 dark:text-slate-400">

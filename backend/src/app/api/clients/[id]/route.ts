@@ -13,7 +13,7 @@ export async function GET(request: Request, { params }: { params: { id: string }
         // Le client de passage cumule toutes les ventes au comptoir : on n'en
         // renvoie que les plus récentes.
         sales: {
-          include: { items: true },
+          include: { items: true, animal: { select: { id: true, name: true, species: true } } },
           orderBy: { createdAt: "desc" },
           ...(params.id === WALK_IN_CLIENT_ID ? { take: 50 } : {}),
         },

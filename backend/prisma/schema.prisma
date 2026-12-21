@@ -262,6 +262,8 @@ model Animal {
   birthDate DateTime?
   notes     String?
   createdAt DateTime  @default(now())
+
+  sales Sale[]
 }
 
 model PurchaseOrder {
@@ -299,6 +301,9 @@ model Sale {
   seller      User     @relation(fields: [sellerId], references: [id])
   locationId  String
   location    Location @relation(fields: [locationId], references: [id])
+  // Animal du client concerné par la vente (facultatif).
+  animalId    String?
+  animal      Animal?  @relation(fields: [animalId], references: [id], onDelete: SetNull)
   totalAmount   Decimal       @db.Decimal(10, 2)
   amountPaid    Decimal       @default(0) @db.Decimal(10, 2)
   paymentStatus PaymentStatus @default(PAID)

@@ -4,7 +4,8 @@ import type { Prisma } from "@prisma/client";
 // paiement / ajout / retour / annulation) pour que l'écran affiche partout la
 // même chose.
 export const saleDetailInclude = {
-  client: true,
+  client: { include: { animals: { orderBy: { name: "asc" } } } },
+  animal: { select: { id: true, name: true, species: true } },
   seller: { select: { id: true, name: true } },
   location: true,
   items: { include: { product: true } },
