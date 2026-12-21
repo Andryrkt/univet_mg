@@ -179,6 +179,11 @@ export const guides: Guide[] = [
         text: "Cliquez sur le nom d'un produit pour ouvrir sa fiche (ventes, lots, achats…). Le code à 3 lettres indique la catégorie. Les produits désactivés apparaissent grisés. Un badge rouge « X périmés » signale du stock périmé, non vendable. Cliquez sur un en-tête (Nom, Catégorie, Prix, Marge, Stock) pour trier ; un second clic inverse l'ordre.",
       },
       {
+        target: "import-export",
+        title: "Exporter et importer",
+        text: "« Exporter » télécharge le catalogue en CSV pour un tableur (prix, seuils, stock par emplacement). « Importer » (Admin et Modérateur) crée ou met à jour des produits depuis un CSV au même format : un aperçu ligne par ligne s'affiche, et rien n'est enregistré tant qu'il reste une erreur.",
+      },
+      {
         target: "select-products",
         title: "Modifier les prix en masse",
         text: "Cochez des produits (la case de l'en-tête coche tous les produits filtrés, toutes pages comprises) puis cliquez sur « Modifier les prix » : hausse ou baisse en % ou en Ar, ou marge cible, avec arrondi. Un aperçu montre chaque nouveau prix avant d'appliquer.",
