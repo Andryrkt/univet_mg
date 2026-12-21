@@ -10,6 +10,8 @@ import {
   type ReactNode,
 } from "react";
 
+import { looksLikePhone, normalizePhone, normalizeText } from "../../lib/search";
+
 type ChangeLike = { target: { value: string } };
 
 type SelectProps = {
@@ -22,9 +24,12 @@ type SelectProps = {
   children: ReactNode;
   onCreate?: (query: string) => Promise<void> | void;
   createLabel?: (query: string) => string;
+  placeholder?: string;
 };
 
-type OptionData = { value: string; label: string; disabled: boolean };
+// search : texte de recherche supplémentaire (attribut data-search de
+// l'<option>), par exemple un numéro de téléphone normalisé.
+type OptionData = { value: string; label: string; disabled: boolean; search?: string };
 
 const CREATE_VALUE = "__create__";
 
@@ -40,11 +45,12 @@ function extractOptions(children: ReactNode): OptionData[] {
   const options: OptionData[] = [];
   Children.forEach(children, (child) => {
     if (!isValidElement(child)) return;
-    const props = child.props as { value?: string; children?: ReactNode; disabled?: boolean };
+    const props = child.props as { value?: string; children?: ReactNode; disabled?: boolean; "data-search"?: string };
     options.push({
       value: props.value ?? "",
       label: nodeToText(props.children),
       disabled: !!props.disabled,
+      search: props["data-search"],
     });
   });
   return options;
@@ -63,6 +69,7 @@ export function Select({
   children,
   onCreate,
   createLabel,
+  placeholder,
 }: SelectProps) {
   const id = useId();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -74,10 +81,17 @@ export function Select({
   const options = useMemo(() => extractOptions(children), [children]);
   const selected = options.find((o) => o.value === value);
 
+  // Recherche sans accents ni majuscules sur le libellé ; une saisie faite de
+  // chiffres est aussi comparée, format ignoré, au data-search (téléphone).
   const filtered = useMemo(() => {
-    if (!query) return options;
-    const q = query.toLowerCase();
-    return options.filter((o) => o.label.toLowerCase().includes(q));
+    if (!query.trim()) return options;
+    const q = normalizeText(query.trim());
+    const phones = looksLikePhone(query) ? [normalizePhone(query), query.replace(/\D/g, "")] : [];
+    return options.filter(
+      (o) =>
+        normalizeText(o.label).includes(q) ||
+        (o.search ? normalizeText(o.search).includes(q) || phones.some((p) => o.search!.includes(p)) : false)
+    );
   }, [options, query]);
 
   const trimmedQuery = query.trim();
@@ -179,7 +193,7 @@ export function Select({
           disabled={disabled}
           autoComplete="off"
           value={open ? query : selected?.label ?? ""}
-          placeholder="Sélectionner…"
+          placeholder={placeholder ?? "Sélectionner…"}
           onFocus={() => setOpen(true)}
           onClick={() => setOpen(true)}
           onChange={(e) => {

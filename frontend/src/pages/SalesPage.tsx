@@ -13,6 +13,7 @@ import { HelpTooltip } from "../components/ui/HelpTooltip";
 import { formatAmount } from "../lib/format";
 import { expiredQuantity } from "../lib/expiry";
 import { WALK_IN_CLIENT_ID, isWalkInClient, walkInFirst } from "../lib/clients";
+import { findClientWithPhone, looksLikePhone, phoneSearchKey } from "../lib/search";
 
 const emptyClientForm = { name: "", phone: "", email: "", address: "" };
 
@@ -277,6 +278,9 @@ export function SalesPage() {
 
   const walkIn = isWalkInClient(clientId);
   const clientAnimals = clients.find((c) => c.id === clientId)?.animals ?? [];
+  const duplicateClient = clientModalOpen
+    ? findClientWithPhone(clients.filter((c) => !isWalkInClient(c.id)), clientForm.phone)
+    : undefined;
 
   // Un reste dû doit être rattaché à un vrai client : passer au client de
   // passage remet le paiement sur « Payé intégralement ».
@@ -288,8 +292,11 @@ export function SalesPage() {
     if (isWalkInClient(newClientId)) setPaymentMode("full");
   }
 
-  function openClientModal() {
-    setClientForm(emptyClientForm);
+  // Depuis la recherche du client, ce qui a été tapé pré-remplit le nom ou le
+  // téléphone de la nouvelle fiche.
+  function openClientModal(prefill = "") {
+    const query = prefill.trim();
+    setClientForm(looksLikePhone(query) ? { ...emptyClientForm, phone: query } : { ...emptyClientForm, name: query });
     setClientError(null);
     setClientModalOpen(true);
   }
@@ -443,17 +450,25 @@ export function SalesPage() {
             <h2 className="font-semibold text-slate-900 dark:text-slate-100">Client</h2>
             <button
               type="button"
-              onClick={openClientModal}
+              onClick={() => openClientModal()}
               className="flex items-center gap-1 text-sm text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
             >
               <PlusIcon className="h-3.5 w-3.5" />
               Nouveau client
             </button>
           </div>
-          <Select label="Client" required value={clientId} onChange={(e) => changeClient(e.target.value)}>
+          <Select
+            label="Client"
+            required
+            value={clientId}
+            onChange={(e) => changeClient(e.target.value)}
+            placeholder="Nom ou téléphone…"
+            onCreate={(query) => openClientModal(query)}
+            createLabel={(query) => (looksLikePhone(query) ? `+ Nouveau client au ${query}` : `+ Nouveau client « ${query} »`)}
+          >
             <option value="">Sélectionner…</option>
             {clients.map((c) => (
-              <option key={c.id} value={c.id}>
+              <option key={c.id} value={c.id} data-search={isWalkInClient(c.id) ? undefined : phoneSearchKey(c.phone)}>
                 {isWalkInClient(c.id) ? "Client de passage (sans fiche)" : `${c.name} — ${c.phone}`}
               </option>
             ))}
@@ -716,6 +731,21 @@ export function SalesPage() {
             value={clientForm.phone}
             onChange={(e) => setClientForm({ ...clientForm, phone: e.target.value })}
           />
+          {duplicateClient && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+              Ce numéro est déjà celui de <span className="font-medium">{duplicateClient.name}</span>.{" "}
+              <button
+                type="button"
+                className="font-medium underline hover:no-underline"
+                onClick={() => {
+                  changeClient(duplicateClient.id);
+                  setClientModalOpen(false);
+                }}
+              >
+                Choisir ce client
+              </button>
+            </div>
+          )}
           <Input
             label="Email"
             type="email"

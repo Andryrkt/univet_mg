@@ -35,6 +35,7 @@ export function buildSalesWhere(searchParams: URLSearchParams): Prisma.SaleWhere
       ? {
           OR: [
             { client: { name: { contains: search, mode: "insensitive" } } },
+            { client: { phone: { contains: search } } },
             { location: { name: { contains: search, mode: "insensitive" } } },
             { seller: { name: { contains: search, mode: "insensitive" } } },
             { animal: { name: { contains: search, mode: "insensitive" } } },
