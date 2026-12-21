@@ -5,58 +5,15 @@ import { requireRole, ApiError, handleApiError } from "@/lib/api-helpers";
 import { consumeBatchesFefo, getExpiredQuantity } from "@/lib/stock-batches";
 import { requireOpenCashSession } from "@/lib/open-cash-session";
 import { WALK_IN_CLIENT_ID } from "@/lib/walk-in-client";
-import { DAY_MS, parseTzOffset } from "@/lib/local-day";
+import { buildSalesWhere } from "@/lib/sales-filters";
 import { parsePagination, paginatedResponse } from "@/lib/pagination";
 
 export async function GET(request: Request) {
   try {
     await requireRole(request, ["ADMIN", "MODERATOR", "SELLER"]);
     const { searchParams } = new URL(request.url);
-    const search = searchParams.get("search")?.trim();
-    const from = searchParams.get("from")?.trim();
-    const to = searchParams.get("to")?.trim();
-    const status = searchParams.get("status")?.trim();
-    const locationId = searchParams.get("locationId")?.trim();
-    const sellerId = searchParams.get("sellerId")?.trim();
-    // Dates « AAAA-MM-JJ » interprétées dans le fuseau du navigateur (tzOffset
-    // = Date.getTimezoneOffset(), en minutes) : sans lui, minuit UTC.
-    const offsetMs = parseTzOffset(searchParams.get("tzOffset")) * 60 * 1000;
-    const localMidnight = (day: string) => new Date(new Date(`${day}T00:00:00.000Z`).getTime() + offsetMs);
     const pagination = parsePagination(searchParams);
-
-    // Statut : payée / partielle / impayée / avec reste dû (partielle ou
-    // impayée) parmi les ventes non annulées, ou annulée.
-    const statusWhere: Prisma.SaleWhereInput =
-      status === "PAID" || status === "PARTIAL" || status === "UNPAID"
-        ? { cancelledAt: null, paymentStatus: status }
-        : status === "DUE"
-          ? { cancelledAt: null, paymentStatus: { in: ["PARTIAL", "UNPAID"] } }
-          : status === "CANCELLED"
-            ? { cancelledAt: { not: null } }
-            : {};
-
-    const where: Prisma.SaleWhereInput = {
-      ...statusWhere,
-      ...(locationId ? { locationId } : {}),
-      ...(sellerId ? { sellerId } : {}),
-      ...(search
-        ? {
-            OR: [
-              { client: { name: { contains: search, mode: "insensitive" } } },
-              { location: { name: { contains: search, mode: "insensitive" } } },
-              { seller: { name: { contains: search, mode: "insensitive" } } },
-            ],
-          }
-        : {}),
-      ...(from || to
-        ? {
-            createdAt: {
-              ...(from ? { gte: localMidnight(from) } : {}),
-              ...(to ? { lt: new Date(localMidnight(to).getTime() + DAY_MS) } : {}),
-            },
-          }
-        : {}),
-    };
+    const where = buildSalesWhere(searchParams);
 
     const include = {
       client: true,

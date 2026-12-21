@@ -393,6 +393,11 @@ export const guides: Guide[] = [
         text: "Nombre de ventes, montant total, encaissé et reste dû calculés sur toutes les pages qui correspondent aux filtres. Les ventes annulées ne sont pas comptées dans les montants.",
       },
       {
+        target: "sales-export",
+        title: "Exporter en CSV",
+        text: "Télécharge les ventes de la sélection (toutes les pages, mêmes filtres) dans un fichier à ouvrir avec Excel ou LibreOffice : date, client, emplacement, vendeur, statut, montants, modes de paiement et articles.",
+      },
+      {
         target: "table",
         title: "Les ventes",
         text: "Un badge signale les ventes partiellement payées ou impayées. Cliquez sur une vente pour l'ouvrir : enregistrer un paiement, ajouter des produits, imprimer la facture ou le ticket, ou l'annuler (Admin et Modérateur).",

@@ -76,6 +76,7 @@ export function SalesHistoryPage() {
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [totals, setTotals] = useState<SalesTotals | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   const [paymentAmount, setPaymentAmount] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<"CASH" | "OTHER">("CASH");
@@ -95,17 +96,38 @@ export function SalesHistoryPage() {
   const [cancelSaving, setCancelSaving] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
 
+  // Filtres actifs, communs à la liste et à l'export CSV.
+  function filterParams(): URLSearchParams {
+    const params = new URLSearchParams();
+    if (debouncedSearch) params.set("search", debouncedSearch);
+    if (dateFrom) params.set("from", dateFrom);
+    if (dateTo) params.set("to", dateTo);
+    params.set("tzOffset", String(new Date().getTimezoneOffset()));
+    if (statusFilter) params.set("status", statusFilter);
+    if (locationFilter) params.set("locationId", locationFilter);
+    if (sellerFilter) params.set("sellerId", sellerFilter);
+    return params;
+  }
+
+  async function handleExport() {
+    setExporting(true);
+    setError(null);
+    try {
+      const day = new Date(Date.now() - new Date().getTimezoneOffset() * 60 * 1000).toISOString().slice(0, 10);
+      await api.download(`/sales/export?${filterParams().toString()}`, `ventes-${day}.csv`);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Erreur lors de l'export");
+    } finally {
+      setExporting(false);
+    }
+  }
+
   async function load(showSpinner = false) {
     if (showSpinner) setLoading(true);
     try {
-      const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) });
-      if (debouncedSearch) params.set("search", debouncedSearch);
-      if (dateFrom) params.set("from", dateFrom);
-      if (dateTo) params.set("to", dateTo);
-      if (dateFrom || dateTo) params.set("tzOffset", String(new Date().getTimezoneOffset()));
-      if (statusFilter) params.set("status", statusFilter);
-      if (locationFilter) params.set("locationId", locationFilter);
-      if (sellerFilter) params.set("sellerId", sellerFilter);
+      const params = filterParams();
+      params.set("page", String(page));
+      params.set("pageSize", String(PAGE_SIZE));
       const data = await api.get<Paginated<Sale> & { totals?: SalesTotals }>(`/sales?${params.toString()}`);
       setSales(data.items);
       setTotals(data.totals ?? null);
@@ -290,9 +312,21 @@ export function SalesHistoryPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-1.5">
-        <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100">Historique des ventes</h1>
-        <HelpTooltip text="Cliquez sur une vente pour voir son détail : encaisser un paiement en attente, ajouter des produits si le client est encore au comptoir, imprimer la facture/le ticket, ou annuler la vente." />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-1.5">
+          <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100">Historique des ventes</h1>
+          <HelpTooltip text="Cliquez sur une vente pour voir son détail : encaisser un paiement en attente, ajouter des produits si le client est encore au comptoir, imprimer la facture/le ticket, ou annuler la vente." />
+        </div>
+        <Button
+          type="button"
+          variant="secondary"
+          data-tour="sales-export"
+          onClick={handleExport}
+          disabled={exporting || total === 0}
+          title="Télécharge toutes les ventes de la sélection (toutes les pages), ouvrable dans Excel ou LibreOffice"
+        >
+          {exporting ? "Export…" : "Exporter (CSV)"}
+        </Button>
       </div>
 
       <div className="flex flex-wrap items-end gap-3">
