@@ -42,7 +42,7 @@ function barPath(x: number, y: number, width: number, height: number): string {
   return `M${x},${y + height}V${y + r}Q${x},${y} ${x + r},${y}H${x + width - r}Q${x + width},${y} ${x + width},${y + r}V${y + height}Z`;
 }
 
-export function SalesTrendChart() {
+export function SalesTrendChart({ locationId }: { locationId: string }) {
   const [days, setDays] = useState<(typeof PERIODS)[number]>(7);
   const [data, setData] = useState<TrendData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -54,8 +54,10 @@ export function SalesTrendChart() {
   useEffect(() => {
     let cancelled = false;
     setError(null);
+    const params = new URLSearchParams({ days: String(days), tzOffset: String(new Date().getTimezoneOffset()) });
+    if (locationId) params.set("locationId", locationId);
     api
-      .get<TrendData>(`/dashboard/sales-trend?days=${days}&tzOffset=${new Date().getTimezoneOffset()}`)
+      .get<TrendData>(`/dashboard/sales-trend?${params.toString()}`)
       .then((d) => {
         if (!cancelled) setData(d);
       })
@@ -65,7 +67,7 @@ export function SalesTrendChart() {
     return () => {
       cancelled = true;
     };
-  }, [days]);
+  }, [days, locationId]);
 
   const hasData = data !== null;
   useLayoutEffect(() => {

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { api, ApiError } from "../lib/api";
 import { formatAmount } from "../lib/format";
 import { formatExpiryDate } from "../lib/expiry";
+import type { Location } from "../lib/types";
 import { SalesTrendChart } from "../components/dashboard/SalesTrendChart";
 import { TopProducts } from "../components/dashboard/TopProducts";
 
@@ -101,17 +102,49 @@ function productLink(productId: string, locationId?: string | null): string {
   return `/produits?${params.toString()}`;
 }
 
+const LOCATION_STORAGE_KEY = "univet-dashboard-location";
+
 export function DashboardPage() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [locations, setLocations] = useState<Location[]>([]);
+  // Emplacement filtré ("" = tous), mémorisé dans le navigateur.
+  const [locationId, setLocationId] = useState(() => localStorage.getItem(LOCATION_STORAGE_KEY) ?? "");
 
   useEffect(() => {
-    // Le serveur calcule « aujourd'hui » selon le fuseau horaire du navigateur.
     api
-      .get<DashboardData>(`/dashboard?tzOffset=${new Date().getTimezoneOffset()}`)
-      .then(setData)
-      .catch((e) => setError(e instanceof ApiError ? e.message : "Erreur de chargement"));
+      .get<Location[]>("/locations")
+      .then((all) => {
+        const active = all.filter((l) => l.isActive);
+        setLocations(active);
+        // Emplacement mémorisé supprimé ou désactivé depuis : retour à « Tous ».
+        setLocationId((current) => (current && !active.some((l) => l.id === current) ? "" : current));
+      })
+      .catch(() => setLocations([]));
   }, []);
+
+  useEffect(() => {
+    if (locationId) localStorage.setItem(LOCATION_STORAGE_KEY, locationId);
+    else localStorage.removeItem(LOCATION_STORAGE_KEY);
+    let cancelled = false;
+    // Le serveur calcule « aujourd'hui » selon le fuseau horaire du navigateur.
+    const params = new URLSearchParams({ tzOffset: String(new Date().getTimezoneOffset()) });
+    if (locationId) params.set("locationId", locationId);
+    api
+      .get<DashboardData>(`/dashboard?${params.toString()}`)
+      .then((d) => {
+        if (!cancelled) {
+          setData(d);
+          setError(null);
+        }
+      })
+      .catch((e) => {
+        if (!cancelled) setError(e instanceof ApiError ? e.message : "Erreur de chargement");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [locationId]);
 
   if (error) return <p className="rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{error}</p>;
   if (!data) return <p className="text-slate-400 dark:text-slate-500">Chargement…</p>;
@@ -121,7 +154,24 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100">Tableau de bord</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100">Tableau de bord</h1>
+        <label data-tour="dashboard-location" className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+          Emplacement
+          <select
+            value={locationId}
+            onChange={(e) => setLocationId(e.target.value)}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-slate-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+          >
+            <option value="">Tous les emplacements</option>
+            {locations.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
 
       <div data-tour="dashboard-stats" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <StatCard label="Ventes aujourd'hui" value={today.salesCount}>
@@ -165,9 +215,9 @@ export function DashboardPage() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="min-w-0 lg:col-span-2">
-          <SalesTrendChart />
+          <SalesTrendChart locationId={locationId} />
         </div>
-        <TopProducts />
+        <TopProducts locationId={locationId} />
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireUser, handleApiError } from "@/lib/api-helpers";
 import { DAY_MS, localDayKey, parseTzOffset, startOfLocalDay } from "@/lib/local-day";
@@ -15,6 +16,8 @@ export async function GET(request: Request) {
     const requested = Number(searchParams.get("days"));
     const days = ALLOWED_DAYS.includes(requested) ? requested : 7;
     const tzOffset = parseTzOffset(searchParams.get("tzOffset"));
+    const locationId = searchParams.get("locationId") || undefined;
+    const locationSql = locationId ? Prisma.sql`AND "locationId" = ${locationId}` : Prisma.empty;
 
     const end = new Date(startOfLocalDay(tzOffset).getTime() + DAY_MS);
     const start = new Date(end.getTime() - days * DAY_MS);
@@ -25,10 +28,10 @@ export async function GET(request: Request) {
         SELECT to_char(("createdAt" - make_interval(mins => ${tzOffset}::int))::date, 'YYYY-MM-DD') AS "day",
                SUM("totalAmount") AS "revenue", COUNT(*) AS "count"
         FROM "Sale"
-        WHERE "cancelledAt" IS NULL AND "createdAt" >= ${start} AND "createdAt" < ${end}
+        WHERE "cancelledAt" IS NULL AND "createdAt" >= ${start} AND "createdAt" < ${end} ${locationSql}
         GROUP BY 1`,
       prisma.sale.aggregate({
-        where: { cancelledAt: null, createdAt: { gte: previousStart, lt: start } },
+        where: { cancelledAt: null, createdAt: { gte: previousStart, lt: start }, ...(locationId ? { locationId } : {}) },
         _count: true,
         _sum: { totalAmount: true },
       }),

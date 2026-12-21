@@ -12,7 +12,7 @@ const PERIODS = [7, 30] as const;
 
 // Classement des produits par chiffre d'affaires : une barre horizontale par
 // produit (longueur proportionnelle au meilleur), montant au bout de la barre.
-export function TopProducts() {
+export function TopProducts({ locationId }: { locationId: string }) {
   const [days, setDays] = useState<(typeof PERIODS)[number]>(7);
   const [data, setData] = useState<TopProductsData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -20,8 +20,10 @@ export function TopProducts() {
   useEffect(() => {
     let cancelled = false;
     setError(null);
+    const params = new URLSearchParams({ days: String(days), tzOffset: String(new Date().getTimezoneOffset()) });
+    if (locationId) params.set("locationId", locationId);
     api
-      .get<TopProductsData>(`/dashboard/top-products?days=${days}&tzOffset=${new Date().getTimezoneOffset()}`)
+      .get<TopProductsData>(`/dashboard/top-products?${params.toString()}`)
       .then((d) => {
         if (!cancelled) setData(d);
       })
@@ -31,7 +33,7 @@ export function TopProducts() {
     return () => {
       cancelled = true;
     };
-  }, [days]);
+  }, [days, locationId]);
 
   const best = data?.products[0]?.revenue ?? 0;
 

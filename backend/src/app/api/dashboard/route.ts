@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireUser, handleApiError } from "@/lib/api-helpers";
 import { startOfToday } from "@/lib/stock-batches";
@@ -30,6 +31,10 @@ export async function GET(request: Request) {
     const tzOffset = parseTzOffset(searchParams.get("tzOffset"));
     const dayStart = startOfLocalDay(tzOffset);
     const today = { gte: dayStart, lt: new Date(dayStart.getTime() + DAY_MS) };
+    // Filtre facultatif par emplacement (absent = tous les emplacements).
+    const locationId = searchParams.get("locationId") || undefined;
+    const saleLocation = locationId ? { locationId } : {};
+    const saleLocationSql = locationId ? Prisma.sql`AND s."locationId" = ${locationId}` : Prisma.empty;
 
     const settings =
       (await prisma.clinicSettings.findUnique({ where: { id: SETTINGS_ID } })) ??
@@ -40,11 +45,11 @@ export async function GET(request: Request) {
 
     const [salesToday, payments, cancelledPayments, expensesToday, products, lastSales] = await Promise.all([
       // Ventes annulées exclues du nombre de ventes et du chiffre d'affaires.
-      prisma.sale.aggregate({ where: { createdAt: today, cancelledAt: null }, _count: true, _sum: { totalAmount: true } }),
+      prisma.sale.aggregate({ where: { createdAt: today, cancelledAt: null, ...saleLocation }, _count: true, _sum: { totalAmount: true } }),
       // Encaissé : même règle que la caisse (tout paiement reçu aujourd'hui).
-      prisma.payment.groupBy({ by: ["method"], where: { createdAt: today }, _sum: { amount: true } }),
-      prisma.payment.aggregate({ where: { createdAt: today, sale: { cancelledAt: { not: null } } }, _sum: { amount: true } }),
-      prisma.expense.aggregate({ where: { date: today }, _sum: { amount: true } }),
+      prisma.payment.groupBy({ by: ["method"], where: { createdAt: today, sale: saleLocation }, _sum: { amount: true } }),
+      prisma.payment.aggregate({ where: { createdAt: today, sale: { cancelledAt: { not: null }, ...saleLocation } }, _sum: { amount: true } }),
+      prisma.expense.aggregate({ where: { date: today, ...saleLocation }, _sum: { amount: true } }),
       prisma.product.findMany({
         where: { isActive: true },
         select: {
@@ -54,7 +59,7 @@ export async function GET(request: Request) {
           createdAt: true,
           stocks: { where: { location: { isActive: true } }, select: { quantity: true, locationId: true, location: { select: { name: true } } } },
           batches: {
-            where: { quantityRemaining: { gt: 0 }, expiryDate: { not: null, lte: expiryLimit } },
+            where: { quantityRemaining: { gt: 0 }, expiryDate: { not: null, lte: expiryLimit }, ...saleLocation },
             select: { id: true, locationId: true, expiryDate: true, quantityRemaining: true, location: { select: { name: true } } },
           },
         },
@@ -63,14 +68,14 @@ export async function GET(request: Request) {
       prisma.$queryRaw<{ productId: string; lastSale: Date }[]>`
         SELECT si."productId", MAX(s."createdAt") AS "lastSale"
         FROM "SaleItem" si JOIN "Sale" s ON s."id" = si."saleId"
-        WHERE s."cancelledAt" IS NULL
+        WHERE s."cancelledAt" IS NULL ${saleLocationSql}
         GROUP BY si."productId"`,
     ]);
 
     // État des caisses : pour chaque emplacement actif, la session ouverte (avec
     // les espèces attendues à cet instant) ou la date de la dernière clôture.
     const locations = await prisma.location.findMany({
-      where: { isActive: true },
+      where: { isActive: true, ...(locationId ? { id: locationId } : {}) },
       select: {
         id: true,
         name: true,
@@ -120,7 +125,7 @@ export async function GET(request: Request) {
     );
 
     // Créances clients : ventes non annulées pas entièrement payées.
-    const unpaidWhere = { cancelledAt: null, paymentStatus: { in: ["PARTIAL" as const, "UNPAID" as const] } };
+    const unpaidWhere = { cancelledAt: null, paymentStatus: { in: ["PARTIAL" as const, "UNPAID" as const] }, ...saleLocation };
     const [unpaidTotals, unpaidClients, oldestUnpaid] = await Promise.all([
       prisma.sale.aggregate({ where: unpaidWhere, _count: true, _sum: { totalAmount: true, amountPaid: true } }),
       prisma.sale.groupBy({ by: ["clientId"], where: unpaidWhere }),
@@ -165,7 +170,7 @@ export async function GET(request: Request) {
         JOIN "Sale" s ON s."id" = m."referenceId"
         JOIN "Product" p ON p."id" = m."productId"
         WHERE m."type" = 'SALE' AND m."referenceType" = 'Sale'
-          AND s."cancelledAt" IS NULL AND s."createdAt" >= ${today.gte} AND s."createdAt" < ${today.lt}`;
+          AND s."cancelledAt" IS NULL AND s."createdAt" >= ${today.gte} AND s."createdAt" < ${today.lt} ${saleLocationSql}`;
       const revenue = toNumber(salesToday._sum.totalAmount);
       const costOfGoods = Number(String(cost?.cost ?? 0));
       const expenses = toNumber(expensesToday._sum.amount);
@@ -189,6 +194,7 @@ export async function GET(request: Request) {
         return [{ productId: p.id, productName: p.name, locationId: null, locationName: null, quantity: 0, expiredQuantity: 0, alertThreshold: p.alertThreshold }];
       }
       return p.stocks
+        .filter((s) => !locationId || s.locationId === locationId)
         .map((s) => {
           const expiredQuantity = p.batches
             .filter((b) => b.locationId === s.locationId && b.expiryDate! < expiredBefore)
@@ -225,6 +231,7 @@ export async function GET(request: Request) {
     const slowWindowStart = new Date(Date.now() - settings.slowMovingDays * DAY_MS);
     const slowMoving = products
       .filter((p) => p.createdAt <= slowWindowStart)
+      .filter((p) => !locationId || p.stocks.some((s) => s.locationId === locationId))
       .filter((p) => {
         const last = lastSaleByProduct.get(p.id);
         return !last || last < slowWindowStart;

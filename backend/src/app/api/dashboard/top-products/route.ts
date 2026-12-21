@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireUser, handleApiError } from "@/lib/api-helpers";
 import { DAY_MS, parseTzOffset, startOfLocalDay } from "@/lib/local-day";
@@ -17,6 +18,8 @@ export async function GET(request: Request) {
     const requested = Number(searchParams.get("days"));
     const days = ALLOWED_DAYS.includes(requested) ? requested : 7;
     const tzOffset = parseTzOffset(searchParams.get("tzOffset"));
+    const locationId = searchParams.get("locationId") || undefined;
+    const saleLocationSql = locationId ? Prisma.sql`AND s."locationId" = ${locationId}` : Prisma.empty;
 
     const end = new Date(startOfLocalDay(tzOffset).getTime() + DAY_MS);
     const start = new Date(end.getTime() - days * DAY_MS);
@@ -28,13 +31,13 @@ export async function GET(request: Request) {
         WITH rev AS (
           SELECT si."productId", SUM(si."subtotal") AS "revenue", COUNT(DISTINCT si."saleId") AS "salesCount"
           FROM "SaleItem" si JOIN "Sale" s ON s."id" = si."saleId"
-          WHERE s."cancelledAt" IS NULL AND s."createdAt" >= ${start} AND s."createdAt" < ${end}
+          WHERE s."cancelledAt" IS NULL AND s."createdAt" >= ${start} AND s."createdAt" < ${end} ${saleLocationSql}
           GROUP BY si."productId"
         ), qty AS (
           SELECT m."productId", SUM(-m."quantity") AS "quantity"
           FROM "StockMovement" m JOIN "Sale" s ON s."id" = m."referenceId"
           WHERE m."type" = 'SALE' AND m."referenceType" = 'Sale'
-            AND s."cancelledAt" IS NULL AND s."createdAt" >= ${start} AND s."createdAt" < ${end}
+            AND s."cancelledAt" IS NULL AND s."createdAt" >= ${start} AND s."createdAt" < ${end} ${saleLocationSql}
           GROUP BY m."productId"
         )
         SELECT p."id" AS "productId", p."name", u."name" AS "unitName", u."symbol" AS "unitSymbol",
@@ -45,7 +48,7 @@ export async function GET(request: Request) {
         LEFT JOIN qty ON qty."productId" = rev."productId"
         ORDER BY rev."revenue" DESC, p."name" ASC
         LIMIT ${LIMIT}`,
-      prisma.sale.aggregate({ where: { cancelledAt: null, createdAt: { gte: start, lt: end } }, _sum: { totalAmount: true } }),
+      prisma.sale.aggregate({ where: { cancelledAt: null, createdAt: { gte: start, lt: end }, ...(locationId ? { locationId } : {}) }, _sum: { totalAmount: true } }),
     ]);
 
     return NextResponse.json({
