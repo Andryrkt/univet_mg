@@ -292,6 +292,34 @@ export const guides: Guide[] = [
     ],
   },
   {
+    id: "reapprovisionnement",
+    path: "/reapprovisionnement",
+    title: "Réapprovisionnement",
+    summary: "Les produits à recommander pour un emplacement, et la création des commandes fournisseurs en un clic.",
+    roles: MANAGERS,
+    steps: [
+      {
+        title: "Réapprovisionnement",
+        text: "La liste des produits actifs qui ne tiendront pas jusqu'à la prochaine livraison, du plus urgent (rupture, couverture la plus courte) au moins urgent.",
+      },
+      {
+        target: "replenishment-settings",
+        title: "Réglages",
+        text: "L'emplacement à réapprovisionner, la période de ventes qui donne le rythme (30, 60 ou 90 jours) et la durée que le stock doit couvrir, délai de livraison compris.",
+      },
+      {
+        target: "replenishment-table",
+        title: "Quantités suggérées",
+        text: "À commander = ventes par jour × jours à couvrir + seuil d'alerte + 1, moins le stock vendable et ce qui est déjà en commande. Modifiez la quantité, le fournisseur (le dernier utilisé est proposé) ou le prix d'achat (le dernier payé) si besoin. Un produit sans seuil et sans vente sur la période n'apparaît pas.",
+      },
+      {
+        target: "replenishment-create",
+        title: "Créer les commandes",
+        text: "Une commande fournisseur est créée par fournisseur pour les produits cochés, en attente de réception. Elles apparaissent dans « Commandes fournisseurs » et leurs quantités comptent aussitôt comme « en commande ».",
+      },
+    ],
+  },
+  {
     id: "commandes",
     path: "/commandes",
     title: "Commandes fournisseurs",

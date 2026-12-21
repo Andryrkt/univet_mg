@@ -7,6 +7,7 @@ import {
   TruckIcon,
   ClipboardListIcon,
   ClipboardCheckIcon,
+  RotateCcwIcon,
   MapPinIcon,
   TransferIcon,
   ChartBarIcon,
@@ -46,6 +47,7 @@ export const navGroups: NavGroup[] = [
     items: [
       { to: "/fournisseurs", label: "Fournisseurs", icon: TruckIcon, roles: ["ADMIN", "MODERATOR"] },
       { to: "/commandes", label: "Commandes fournisseurs", icon: ClipboardListIcon, roles: ["ADMIN", "MODERATOR"] },
+      { to: "/reapprovisionnement", label: "Réapprovisionnement", icon: RotateCcwIcon, roles: ["ADMIN", "MODERATOR"] },
     ],
   },
   {

@@ -89,6 +89,7 @@ export const guideTasks: GuideTask[] = [
     id: "commandes",
     title: "Réceptionner une commande fournisseur",
     content: [
+      "Pour savoir quoi commander, ouvrez Achats → « Réapprovisionnement » : choisissez l'emplacement et la durée à couvrir, vérifiez les quantités suggérées, les fournisseurs et les prix, puis « Créer les commandes » (une par fournisseur).",
       "Dans « Commandes fournisseurs », créez une commande puis ouvrez-la pour la réceptionner (en une ou plusieurs fois si la livraison est partielle).",
       "Indiquez la date de péremption de chaque produit reçu : elle permet de suivre les produits qui périment bientôt. Elle est obligatoire pour les produits marqués « Date de péremption obligatoire » (mention « obligatoire » sous le champ).",
       "Une commande peut être clôturée si le solde restant ne sera jamais livré, sans perdre ce qui a déjà été reçu.",
@@ -181,7 +182,7 @@ export const guideTasks: GuideTask[] = [
           "Lecture seule, sans le prix d'achat",
         ],
         ["Catégories, Unités", "Complet", "Complet", "Non"],
-        ["Fournisseurs, Commandes fournisseurs", "Complet", "Complet : commander, réceptionner, clôturer, annuler", "Non"],
+        ["Fournisseurs, Commandes fournisseurs, Réapprovisionnement", "Complet", "Complet : commander, réceptionner, clôturer, annuler", "Non"],
         ["Emplacements, Transferts de stock, Inventaires, Mouvements de stock", "Complet", "Complet", "Non"],
         ["Point de vente", "Oui", "Oui", "Oui"],
         [
