@@ -628,7 +628,16 @@ export const guides: Guide[] = [
         title: "Nouvelle dépense",
         text: "Catégorie, emplacement, montant, mode de paiement et note éventuelle. Une dépense en espèces sort du tiroir : la caisse de l'emplacement doit être ouverte, le formulaire affiche les espèces disponibles et refuse un montant supérieur. Sinon, choisissez « Autre ».",
       },
-      { target: "search", title: "Rechercher", text: "Par catégorie, emplacement ou note." },
+      {
+        target: "expense-filters",
+        title: "Rechercher et filtrer",
+        text: "Recherche par catégorie, emplacement, note ou auteur, et filtres par période (date de la dépense), catégorie, emplacement, mode de paiement et auteur. « Réinitialiser les filtres » efface tout.",
+      },
+      {
+        target: "expense-totals",
+        title: "Totaux de la sélection",
+        text: "Nombre de dépenses et montants (total, espèces, autre) de toute la sélection, toutes pages confondues. Les dépenses annulées sont signalées à part et ne comptent pas dans les montants.",
+      },
       {
         target: "table",
         title: "Historique",

@@ -21,6 +21,12 @@ function localDay(date: string | Date): string {
 
 const PAGE_SIZE = 25;
 
+// Totaux de la sélection renvoyés par GET /expenses (dépenses annulées exclues).
+type ExpenseTotals = { count: number; amount: number; cash: number; other: number; cancelledCount: number };
+
+const filterSelectClass =
+  "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-900 focus:border-slate-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100";
+
 const emptyForm = { categoryId: "", locationId: "", amount: "", method: "CASH" as "CASH" | "OTHER", note: "" };
 
 export function ExpensesPage() {
@@ -48,14 +54,51 @@ export function ExpensesPage() {
   // null = inconnu (chargement ou erreur : le serveur vérifie de toute façon).
   const [cash, setCash] = useState<{ open: boolean; available: number } | null>(null);
   const [cashReload, setCashReload] = useState(0);
+  // Filtres de la liste et totaux de toute la sélection.
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
+  const [locationFilter, setLocationFilter] = useState("");
+  const [methodFilter, setMethodFilter] = useState<"" | "CASH" | "OTHER">("");
+  const [authorFilter, setAuthorFilter] = useState("");
+  const [allLocations, setAllLocations] = useState<Location[]>([]);
+  const [authors, setAuthors] = useState<{ id: string; name: string }[]>([]);
+  const [totals, setTotals] = useState<ExpenseTotals | null>(null);
+
+  const hasFilters = Boolean(search || dateFrom || dateTo || categoryFilter || locationFilter || methodFilter || authorFilter);
+
+  function resetFilters() {
+    setSearch("");
+    setDateFrom("");
+    setDateTo("");
+    setCategoryFilter("");
+    setLocationFilter("");
+    setMethodFilter("");
+    setAuthorFilter("");
+  }
 
   async function loadExpenses() {
     const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) });
     if (debouncedSearch) params.set("search", debouncedSearch);
-    const data = await api.get<Paginated<Expense>>(`/expenses?${params.toString()}`);
+    if (dateFrom) params.set("from", dateFrom);
+    if (dateTo) params.set("to", dateTo);
+    params.set("tzOffset", String(new Date().getTimezoneOffset()));
+    if (categoryFilter) params.set("categoryId", categoryFilter);
+    if (locationFilter) params.set("locationId", locationFilter);
+    if (methodFilter) params.set("method", methodFilter);
+    if (authorFilter) params.set("authorId", authorFilter);
+    const data = await api.get<Paginated<Expense> & { totals?: ExpenseTotals }>(`/expenses?${params.toString()}`);
     setExpenses(data.items);
     setTotal(data.total);
     setTotalPages(data.totalPages);
+    setTotals(data.totals ?? null);
+  }
+
+  function loadAuthors() {
+    api
+      .get<{ id: string; name: string }[]>("/expenses/authors")
+      .then(setAuthors)
+      .catch(() => setAuthors([]));
   }
 
   async function load() {
@@ -65,6 +108,7 @@ export function ExpensesPage() {
         api.get<Location[]>("/locations"),
       ]);
       setCategories(c);
+      setAllLocations(l);
       const activeLocations = l.filter((loc) => loc.isActive);
       setLocations(activeLocations);
       setForm((prev) => ({ ...prev, locationId: prev.locationId || activeLocations[0]?.id || "" }));
@@ -77,6 +121,7 @@ export function ExpensesPage() {
 
   useEffect(() => {
     load();
+    loadAuthors();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -87,12 +132,12 @@ export function ExpensesPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearch]);
+  }, [debouncedSearch, dateFrom, dateTo, categoryFilter, locationFilter, methodFilter, authorFilter]);
 
   useEffect(() => {
     loadExpenses().catch((e) => setError(e instanceof ApiError ? e.message : "Erreur de chargement"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, debouncedSearch]);
+  }, [page, debouncedSearch, dateFrom, dateTo, categoryFilter, locationFilter, methodFilter, authorFilter]);
 
   useEffect(() => {
     setCash(null);
@@ -197,6 +242,7 @@ export function ExpensesPage() {
       });
       setForm((prev) => ({ ...emptyForm, locationId: prev.locationId }));
       setPage(1);
+      loadAuthors();
       await loadExpenses();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Erreur d'enregistrement");
@@ -287,7 +333,7 @@ export function ExpensesPage() {
           </div>
           {isCash && cash?.open === true && (
             <p data-tour="expense-cash" className={`text-xs ${overCash ? "text-red-600 dark:text-red-400" : "text-slate-500 dark:text-slate-400"}`}>
-              Espèces disponibles en caisse : {formatAmount(Math.max(0, cash.available))}
+              Espèces disponibles en caisse : {formatAmount(Math.max(0, cash.available))} Ar
               {overCash && " — montant supérieur, réglez par un autre moyen ou vérifiez la caisse."}
             </p>
           )}
@@ -319,7 +365,93 @@ export function ExpensesPage() {
         </div>
       </form>
 
-      <SearchInput value={search} onChange={setSearch} placeholder="Rechercher par catégorie, emplacement, note…" className="max-w-sm" />
+      <div data-tour="expense-filters" className="flex flex-wrap items-end gap-3">
+        <SearchInput value={search} onChange={setSearch} placeholder="Rechercher par catégorie, emplacement, note…" className="max-w-sm" />
+        <Input
+          label={
+            <span className="inline-flex items-center gap-1.5">
+              Du
+              <HelpTooltip text="Filtre les dépenses à partir de cette date incluse (date de la dépense). Laissez vide pour ne pas limiter le début de la période." />
+            </span>
+          }
+          type="date"
+          value={dateFrom}
+          onChange={(e) => setDateFrom(e.target.value)}
+        />
+        <Input label="Au" type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
+        <label className="flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-300">
+          Catégorie
+          <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className={filterSelectClass}>
+            <option value="">Toutes les catégories</option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-300">
+          Emplacement
+          <select value={locationFilter} onChange={(e) => setLocationFilter(e.target.value)} className={filterSelectClass}>
+            <option value="">Tous les emplacements</option>
+            {allLocations.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
+                {l.isActive ? "" : " (désactivé)"}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-300">
+          Mode de paiement
+          <select
+            value={methodFilter}
+            onChange={(e) => setMethodFilter(e.target.value as "" | "CASH" | "OTHER")}
+            className={filterSelectClass}
+          >
+            <option value="">Tous les modes</option>
+            <option value="CASH">Espèces</option>
+            <option value="OTHER">Autre</option>
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-300">
+          Auteur
+          <select value={authorFilter} onChange={(e) => setAuthorFilter(e.target.value)} className={filterSelectClass}>
+            <option value="">Tous les auteurs</option>
+            {authors.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {hasFilters && (
+          <button
+            type="button"
+            onClick={resetFilters}
+            className="pb-2 text-sm text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
+          >
+            Réinitialiser les filtres
+          </button>
+        )}
+      </div>
+
+      {totals && (
+        <section data-tour="expense-totals" aria-label="Totaux de la sélection" className="space-y-1">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <TotalTile label={hasFilters ? "Dépenses sélectionnées" : "Dépenses"} value={String(totals.count)} />
+            <TotalTile label="Montant total" value={`${formatAmount(totals.amount)} Ar`} />
+            <TotalTile label="Espèces" value={`${formatAmount(totals.cash)} Ar`} />
+            <TotalTile label="Autre (virement, Mvola…)" value={`${formatAmount(totals.other)} Ar`} />
+          </div>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Sur toutes les pages de la sélection
+            {totals.cancelledCount > 0
+              ? ` · ${totals.cancelledCount} dépense${totals.cancelledCount > 1 ? "s" : ""} annulée${totals.cancelledCount > 1 ? "s" : ""} non comptée${totals.cancelledCount > 1 ? "s" : ""} dans les montants`
+              : ""}
+          </p>
+        </section>
+      )}
 
       <TableContainer scrollKey={page}>
         <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-sm">
@@ -339,7 +471,7 @@ export function ExpensesPage() {
             {expenses.length === 0 ? (
               <tr>
                 <td colSpan={8} className="px-4 py-6 text-center text-slate-400 dark:text-slate-500">
-                  {search ? "Aucun résultat" : "Aucune dépense. Utilisez le formulaire ci-dessus pour en enregistrer une."}
+                  {hasFilters ? "Aucune dépense ne correspond aux filtres" : "Aucune dépense. Utilisez le formulaire ci-dessus pour en enregistrer une."}
                 </td>
               </tr>
             ) : (
@@ -433,6 +565,15 @@ export function ExpensesPage() {
           </form>
         )}
       </Modal>
+    </div>
+  );
+}
+
+function TotalTile({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
+      <p className="text-xs text-slate-500 dark:text-slate-400">{label}</p>
+      <p className="text-lg font-semibold tabular-nums text-slate-900 dark:text-slate-100">{value}</p>
     </div>
   );
 }

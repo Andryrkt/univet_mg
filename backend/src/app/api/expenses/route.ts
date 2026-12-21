@@ -1,28 +1,17 @@
 import { NextResponse } from "next/server";
-import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireRole, handleApiError, ApiError } from "@/lib/api-helpers";
 import { requireOpenCashSession } from "@/lib/open-cash-session";
 import { availableCash } from "@/lib/cash-session-totals";
+import { buildExpensesWhere } from "@/lib/expenses-filters";
 import { parsePagination, paginatedResponse } from "@/lib/pagination";
 
 export async function GET(request: Request) {
   try {
     await requireRole(request, ["ADMIN", "MODERATOR", "SELLER"]);
     const { searchParams } = new URL(request.url);
-    const search = searchParams.get("search")?.trim();
     const pagination = parsePagination(searchParams);
-
-    const where: Prisma.ExpenseWhereInput = search
-      ? {
-          OR: [
-            { category: { name: { contains: search, mode: "insensitive" } } },
-            { location: { name: { contains: search, mode: "insensitive" } } },
-            { note: { contains: search, mode: "insensitive" } },
-            { createdBy: { name: { contains: search, mode: "insensitive" } } },
-          ],
-        }
-      : {};
+    const where = buildExpensesWhere(searchParams);
 
     const include = {
       category: true,
@@ -32,11 +21,32 @@ export async function GET(request: Request) {
     };
 
     if (pagination) {
-      const [items, total] = await Promise.all([
+      // Totaux de toute la sélection (pas seulement la page affichée). Les
+      // dépenses annulées sont comptées à part et exclues des montants.
+      const [items, total, byMethod, cancelledCount] = await Promise.all([
         prisma.expense.findMany({ where, include, orderBy: { date: "desc" }, skip: pagination.skip, take: pagination.take }),
         prisma.expense.count({ where }),
+        prisma.expense.groupBy({
+          by: ["method"],
+          where: { AND: [where, { cancelledAt: null }] },
+          _count: true,
+          _sum: { amount: true },
+        }),
+        prisma.expense.count({ where: { AND: [where, { cancelledAt: { not: null } }] } }),
       ]);
-      return NextResponse.json(paginatedResponse(items, total, pagination));
+      const sumOf = (m: "CASH" | "OTHER") => Number(String(byMethod.find((g) => g.method === m)?._sum.amount ?? 0));
+      const cash = sumOf("CASH");
+      const other = sumOf("OTHER");
+      return NextResponse.json({
+        ...paginatedResponse(items, total, pagination),
+        totals: {
+          count: byMethod.reduce((n, g) => n + g._count, 0),
+          amount: cash + other,
+          cash,
+          other,
+          cancelledCount,
+        },
+      });
     }
 
     const expenses = await prisma.expense.findMany({ where, include, orderBy: { date: "desc" }, take: 200 });
