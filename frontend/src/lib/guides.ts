@@ -134,6 +134,11 @@ export const guides: Guide[] = [
         text: "Les 5 produits qui ont rapporté le plus sur les 7 ou 30 derniers jours : montant, quantité vendue (en unité de stock, ventes à la boîte converties), nombre de ventes et part du chiffre d'affaires.",
       },
       {
+        target: "dashboard-promotions",
+        title: "Promotions",
+        text: "Les promotions en cours à l'emplacement choisi (et celles valables partout) : produits et remise, date de fin (en orange les 3 derniers jours), et depuis leur début le nombre de ventes au prix promo, le montant vendu et la remise accordée. En dessous, les promotions des 14 prochains jours et celles terminées depuis moins de 7 jours avec leur résultat.",
+      },
+      {
         target: "dashboard-budgets",
         title: "Alerte budgets",
         text: "N'apparaît que si un budget mensuel est dépassé ou atteint 80 % ce mois-ci (tous emplacements) : jauge de chaque catégorie concernée et lien vers les budgets du rapport.",
