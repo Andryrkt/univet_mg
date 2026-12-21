@@ -17,6 +17,7 @@ import { findClientWithPhone, looksLikePhone, phoneSearchKey } from "../lib/sear
 import { clearCartDraft, loadCartDraft, saveCartDraft } from "../lib/cart-draft";
 import { useAuth } from "../context/AuthContext";
 import { useSettings } from "../context/SettingsContext";
+import { findByBarcode, normalizeBarcode } from "../lib/barcode";
 import { priceLine, discountSourceClass, discountSourceLabel, type ActivePromotion } from "../lib/pricing";
 
 const emptyClientForm = { name: "", phone: "", email: "", address: "" };
@@ -25,6 +26,7 @@ export type SellOption = {
   key: string;
   productId: string;
   sellUnitId?: string;
+  barcode: string | null;
   productName: string;
   unitLabel: string;
   unitPrice: number;
@@ -54,6 +56,7 @@ export function buildSellOptions(products: Product[], locationId: string): SellO
     options.push({
       key: `${p.id}:base`,
       productId: p.id,
+      barcode: p.barcode,
       productName: p.name,
       unitLabel: p.unit.symbol ?? p.unit.name,
       unitPrice: Number(p.sellingPrice),
@@ -66,6 +69,7 @@ export function buildSellOptions(products: Product[], locationId: string): SellO
         key: `${p.id}:${su.id}`,
         productId: p.id,
         sellUnitId: su.id,
+        barcode: su.barcode,
         productName: p.name,
         unitLabel: su.unit.symbol ?? su.unit.name,
         unitPrice: Number(su.sellingPrice),
@@ -96,6 +100,9 @@ export function SalesPage() {
   // Préférence (par navigateur) : ouvrir et imprimer le ticket dès la validation.
   const [autoTicket, setAutoTicket] = useState(() => localStorage.getItem(AUTO_TICKET_KEY) === "1");
   const draftReadyRef = useRef(false);
+  // Lecture code-barres : texte en cours et retour affiché après chaque scan.
+  const [scanCode, setScanCode] = useState("");
+  const [scanFeedback, setScanFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [clients, setClients] = useState<Client[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [locations, setLocations] = useState<Location[]>([]);
@@ -268,6 +275,31 @@ export function SalesPage() {
       }
       return [...prev, { key, quantity: 1 }];
     });
+  }
+
+  // Douchette : elle tape le code puis Entrée. Ajoute l'unité correspondante
+  // (unité de stock ou unité de vente) au panier, ou une unité de plus.
+  function handleScan(e: FormEvent) {
+    e.preventDefault();
+    const code = normalizeBarcode(scanCode);
+    setScanCode("");
+    if (!code) return;
+    const match = findByBarcode(products, code);
+    const option = match && options.find((o) => o.productId === match.product.id && (o.sellUnitId ?? null) === match.sellUnitId);
+    if (!match || !option) {
+      setScanFeedback({ ok: false, text: `Code ${code} inconnu : vérifiez le code ou cherchez le produit dans la liste.` });
+      return;
+    }
+    const inCart = cart.find((l) => l.key === option.key)?.quantity ?? 0;
+    if (inCart + 1 > option.maxQuantity) {
+      setScanFeedback({
+        ok: false,
+        text: `${option.productName} (${option.unitLabel}) : stock vendable insuffisant (${option.maxQuantity}).`,
+      });
+      return;
+    }
+    addOption(option.key);
+    setScanFeedback({ ok: true, text: `Ajouté : ${option.productName} (${option.unitLabel})${inCart > 0 ? ` — ${inCart + 1} au panier` : ""}` });
   }
 
   function updateQuantity(key: string, quantity: number) {
@@ -535,6 +567,27 @@ export function SalesPage() {
             </Link>
           </div>
         )}
+        <form data-tour="sale-scan" onSubmit={handleScan} className="space-y-1">
+          <Input
+            label={
+              <span className="inline-flex items-center gap-1.5">
+                Scanner un code-barres
+                <HelpTooltip text="Cliquez dans ce champ puis scannez l'emballage avec la douchette : le produit est ajouté au panier (une unité de plus à chaque scan). Le code d'une boîte ajoute la boîte. Vous pouvez aussi taper le code puis Entrée." />
+              </span>
+            }
+            value={scanCode}
+            onChange={(e) => setScanCode(e.target.value)}
+            placeholder="Scannez ici…"
+            inputMode="numeric"
+            autoComplete="off"
+            disabled={!locationId || cashOpen !== true}
+          />
+          {scanFeedback && (
+            <p role="status" className={`text-sm ${scanFeedback.ok ? "text-emerald-700 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}>
+              {scanFeedback.text}
+            </p>
+          )}
+        </form>
         <div data-tour="sale-product">
           <Select
             label={
@@ -549,7 +602,7 @@ export function SalesPage() {
           >
             <option value="">Ajouter un produit…</option>
             {options.map((o) => (
-              <option key={o.key} value={o.key} disabled={o.maxQuantity <= 0}>
+              <option key={o.key} value={o.key} disabled={o.maxQuantity <= 0} data-search={o.barcode ?? undefined}>
                 {o.productName} — {formatAmount(o.unitPrice)} Ar ({o.unitLabel}, stock: {o.maxQuantity}
                 {o.expiredQuantity > 0 ? `, ${o.expiredQuantity} périmé non vendable` : ""})
               </option>

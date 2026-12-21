@@ -16,12 +16,13 @@ export async function POST(request: Request) {
     if (typeof body.csv !== "string" || body.csv.trim() === "") throw new ApiError(400, "Fichier vide");
     if (body.csv.length > MAX_SIZE) throw new ApiError(400, "Fichier trop volumineux (2 Mo au plus)");
 
-    const [products, categories, units] = await Promise.all([
+    const [products, categories, units, sellUnits] = await Promise.all([
       prisma.product.findMany({
         select: {
           id: true,
           name: true,
           sku: true,
+          barcode: true,
           categoryId: true,
           unitId: true,
           purchasePrice: true,
@@ -33,11 +34,16 @@ export async function POST(request: Request) {
       }),
       prisma.category.findMany({ select: { id: true, name: true, code: true } }),
       prisma.unit.findMany({ select: { id: true, name: true, symbol: true } }),
+      prisma.productSellUnit.findMany({
+        where: { barcode: { not: null } },
+        select: { barcode: true, product: { select: { name: true } }, unit: { select: { name: true } } },
+      }),
     ]);
     const plan = planProductImport(parseCsv(body.csv), {
       products: products.map((p) => ({ ...p, purchasePrice: Number(String(p.purchasePrice)), sellingPrice: Number(String(p.sellingPrice)) })),
       categories,
       units,
+      sellUnitBarcodes: sellUnits.map((s) => ({ barcode: s.barcode!, label: `« ${s.product.name} » (${s.unit.name})` })),
     });
 
     const summary = {

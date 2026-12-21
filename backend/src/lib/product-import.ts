@@ -6,12 +6,17 @@ import { normalizeHeader, parseCsvBoolean, parseCsvNumber } from "@/lib/csv";
 
 export const IMPORT_MAX_ROWS = 5000;
 
-type Field = "sku" | "name" | "categoryCode" | "category" | "unit" | "purchasePrice" | "sellingPrice" | "alertThreshold" | "expiryRequired" | "isActive";
+type Field = "sku" | "barcode" | "name" | "categoryCode" | "category" | "unit" | "purchasePrice" | "sellingPrice" | "alertThreshold" | "expiryRequired" | "isActive";
 
 const HEADERS: Record<string, Field> = {
   reference: "sku",
   ref: "sku",
   sku: "sku",
+  "code-barres": "barcode",
+  "code barres": "barcode",
+  "code-barre": "barcode",
+  "code barre": "barcode",
+  ean: "barcode",
   nom: "name",
   produit: "name",
   "code categorie": "categoryCode",
@@ -30,6 +35,7 @@ const HEADERS: Record<string, Field> = {
 
 export const FIELD_LABELS: Record<Exclude<Field, "categoryCode">, string> = {
   sku: "référence",
+  barcode: "code-barres",
   name: "nom",
   category: "catégorie",
   unit: "unité",
@@ -45,6 +51,7 @@ export type ImportReference = {
     id: string;
     name: string;
     sku: string | null;
+    barcode: string | null;
     categoryId: string;
     unitId: string;
     purchasePrice: number;
@@ -55,11 +62,13 @@ export type ImportReference = {
   }[];
   categories: { id: string; name: string; code: string }[];
   units: { id: string; name: string; symbol: string | null }[];
+  sellUnitBarcodes: { barcode: string; label: string }[];
 };
 
 export type ProductData = {
   name: string;
   sku: string | null;
+  barcode: string | null;
   categoryId: string;
   unitId: string;
   purchasePrice: number;
@@ -108,6 +117,9 @@ export function planProductImport(table: string[][], ref: ImportReference): Impo
     if (u.symbol) unitByKey.set(normalizeHeader(u.symbol), u);
   }
 
+  const productByBarcode = new Map(ref.products.filter((p) => p.barcode).map((p) => [p.barcode!, p]));
+  const sellUnitByBarcode = new Map(ref.sellUnitBarcodes.map((s) => [s.barcode, s.label]));
+  const seenBarcode = new Map<string, number>();
   const seenSku = new Map<string, number>();
   const seenName = new Map<string, number>();
   const claimedSku = new Map<string, string>(); // référence → produit visé
@@ -209,6 +221,25 @@ export function planProductImport(table: string[][], ref: ImportReference): Impo
       }
       return v ?? fallback;
     };
+    // Code-barres : absent = inchangé, vide = retiré.
+    let barcode = existing?.barcode ?? null;
+    const barcodeRaw = get("barcode");
+    if (barcodeRaw !== null) {
+      const code = barcodeRaw.replace(/\s+/g, "");
+      if (code === "") barcode = null;
+      // Excel transforme un long code en « 3,76012E+12 » : chiffres perdus.
+      else if (/^\d+([.,]\d+)?e\+?\d+$/i.test(code)) {
+        errors.push("Code-barres déformé par le tableur (notation 3,76E+12) : mettez la colonne au format Texte et ressaisissez-le");
+      } else if (!/^[0-9A-Za-z\-.]{3,64}$/.test(code)) errors.push(`Code-barres invalide : « ${barcodeRaw} »`);
+      else {
+        const owner = productByBarcode.get(code);
+        if (owner && owner.id !== existing?.id) errors.push(`Code-barres déjà utilisé par « ${owner.name} »`);
+        else if (sellUnitByBarcode.has(code)) errors.push(`Code-barres déjà utilisé par ${sellUnitByBarcode.get(code)}`);
+        else if (seenBarcode.has(code)) errors.push(`Même code-barres qu'à la ligne ${seenBarcode.get(code)}`);
+        seenBarcode.set(code, line);
+        barcode = code;
+      }
+    }
     const expiryRequired = bool("expiryRequired", "Péremption obligatoire", existing?.expiryRequired ?? false);
     const isActive = bool("isActive", "Actif", existing?.isActive ?? true);
 
@@ -219,6 +250,7 @@ export function planProductImport(table: string[][], ref: ImportReference): Impo
     const data: ProductData = {
       name,
       sku: sku === undefined ? (existing?.sku ?? null) : sku,
+      barcode,
       categoryId,
       unitId,
       purchasePrice,

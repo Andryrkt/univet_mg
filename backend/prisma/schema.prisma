@@ -195,6 +195,8 @@ model Product {
   id             String              @id @default(cuid())
   name           String
   sku            String?             @unique
+  // Code-barres de l'unité de stock (EAN…), lu par une douchette au point de vente.
+  barcode        String?             @unique
   categoryId     String
   category       Category            @relation(fields: [categoryId], references: [id])
   unitId         String
@@ -260,6 +262,8 @@ model ProductSellUnit {
   unit             Unit     @relation(fields: [unitId], references: [id])
   conversionFactor Int
   sellingPrice     Decimal  @db.Decimal(10, 2)
+  // Code-barres propre à cette unité (ex. celui de la boîte).
+  barcode          String?  @unique
   createdAt        DateTime @default(now())
 
   promotionItems PromotionItem[]

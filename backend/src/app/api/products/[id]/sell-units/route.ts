@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { parseBarcode, assertBarcodeFree } from "@/lib/barcode";
 import { requireRole, ApiError, handleApiError } from "@/lib/api-helpers";
 
 export async function POST(request: Request, { params }: { params: { id: string } }) {
@@ -21,12 +22,16 @@ export async function POST(request: Request, { params }: { params: { id: string 
       throw new ApiError(400, "Cette unité est déjà l'unité de stock du produit — modifiez le prix de vente de base");
     }
 
+    const barcode = parseBarcode(body.barcode) ?? null;
+    if (barcode) await assertBarcodeFree(prisma, barcode, {});
+
     const sellUnit = await prisma.productSellUnit.create({
       data: {
         productId: params.id,
         unitId: body.unitId,
         conversionFactor,
         sellingPrice: body.sellingPrice,
+        barcode,
       },
       include: { unit: true },
     });
