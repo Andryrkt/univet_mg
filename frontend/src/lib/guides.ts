@@ -104,6 +104,16 @@ export const guides: Guide[] = [
         text: "Ventes du jour et chiffre d'affaires (ventes annulées non comptées), encaissé du jour par moyen de paiement, dépenses du jour et nombre de produits actifs. Le chiffre d'affaires compte toutes les ventes, même à crédit ; l'encaissé ne compte que l'argent reçu. Tout se remet à zéro chaque jour.",
       },
       {
+        target: "dashboard-cash",
+        title: "État des caisses",
+        text: "Pour chaque emplacement : caisse ouverte ou fermée. Si elle est ouverte, les espèces qui doivent s'y trouver en ce moment (fond + espèces encaissées − dépenses en espèces). Si elle est fermée, aucune vente n'est possible : ouvrez-la depuis « Caisse ».",
+      },
+      {
+        target: "dashboard-receivables",
+        title: "Créances clients",
+        text: "Total restant dû sur les ventes à crédit ou partiellement payées, et les plus anciennes. Cliquez sur une vente pour l'ouvrir et encaisser le reste.",
+      },
+      {
         target: "dashboard-low-stock",
         title: "Alertes de stock bas",
         text: "Produits dont le stock vendable (lots périmés non comptés) est passé sous leur seuil d'alerte, par emplacement, ainsi que les produits encore jamais entrés en stock. Pensez à passer une commande fournisseur ou à faire un transfert.",

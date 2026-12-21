@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { api, ApiError } from "../lib/api";
 import { formatAmount } from "../lib/format";
 import { formatExpiryDate } from "../lib/expiry";
@@ -21,6 +22,27 @@ type DashboardData = {
     expenses: number;
   };
   activeProductsCount: number;
+  cashRegisters: (
+    | {
+        locationId: string;
+        locationName: string;
+        open: true;
+        openedAt: string;
+        openedBy: string;
+        openingAmount: number;
+        cashCollected: number;
+        cashExpenses: number;
+        expectedCash: number;
+        otherCollected: number;
+      }
+    | { locationId: string; locationName: string; open: false; lastClosedAt: string | null; lastDifference: number | null }
+  )[];
+  receivables: {
+    total: number;
+    salesCount: number;
+    clientsCount: number;
+    oldest: { saleId: string; createdAt: string; clientName: string; locationName: string; remaining: number }[];
+  };
   lowStock: {
     productId: string;
     productName: string;
@@ -57,7 +79,8 @@ export function DashboardPage() {
   if (error) return <p className="rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{error}</p>;
   if (!data) return <p className="text-slate-400 dark:text-slate-500">Chargement…</p>;
 
-  const { today, lowStock, expiring, slowMoving, settings } = data;
+  const { today, lowStock, expiring, slowMoving, settings, cashRegisters, receivables } = data;
+  const now = Date.now();
 
   return (
     <div className="space-y-6">
@@ -82,6 +105,117 @@ export function DashboardPage() {
         </StatCard>
         <StatCard label="Dépenses du jour" value={`${formatAmount(today.expenses)} Ar`} />
         <StatCard label="Produits actifs" value={data.activeProductsCount} />
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div data-tour="dashboard-cash" className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="font-semibold text-slate-900 dark:text-slate-100">État des caisses</h2>
+            <Link to="/caisse" className="text-sm text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100">
+              Gérer la caisse →
+            </Link>
+          </div>
+          {cashRegisters.length === 0 ? (
+            <p className="text-sm text-slate-400 dark:text-slate-500">Aucun emplacement actif.</p>
+          ) : (
+            <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+              {cashRegisters.map((c) => (
+                <li key={c.locationId} className="py-2 text-sm">
+                  <div className="flex items-center justify-between">
+                    <span className="font-medium text-slate-700 dark:text-slate-300">{c.locationName}</span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                        c.open
+                          ? "bg-green-50 text-green-700 dark:bg-green-500/10 dark:text-green-400"
+                          : "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400"
+                      }`}
+                    >
+                      {c.open ? "Ouverte" : "Fermée"}
+                    </span>
+                  </div>
+                  {c.open ? (
+                    <div className="mt-1 space-y-0.5 text-xs text-slate-500 dark:text-slate-400">
+                      <p>
+                        Ouverte à {new Date(c.openedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                        {new Date(c.openedAt).toDateString() !== new Date().toDateString() &&
+                          ` le ${new Date(c.openedAt).toLocaleDateString()}`}{" "}
+                        par {c.openedBy}
+                      </p>
+                      <p>
+                        Fond {formatAmount(c.openingAmount)} Ar + espèces encaissées {formatAmount(c.cashCollected)} Ar − dépenses
+                        en espèces {formatAmount(c.cashExpenses)} Ar
+                      </p>
+                      <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                        Espèces attendues : {formatAmount(c.expectedCash)} Ar
+                      </p>
+                      {c.otherCollected > 0 && <p>Autres moyens (hors caisse) : {formatAmount(c.otherCollected)} Ar</p>}
+                    </div>
+                  ) : (
+                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                      {c.lastClosedAt
+                        ? `Dernière clôture le ${new Date(c.lastClosedAt).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}`
+                        : "Jamais ouverte"}
+                      {c.lastDifference !== null && c.lastDifference !== 0 && (
+                        <span className={c.lastDifference < 0 ? "text-red-600 dark:text-red-400" : "text-amber-600 dark:text-amber-400"}>
+                          {" "}
+                          · écart {c.lastDifference > 0 ? "+" : ""}
+                          {formatAmount(c.lastDifference)} Ar
+                        </span>
+                      )}
+                      {" — aucune vente possible tant qu'elle est fermée."}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div data-tour="dashboard-receivables" className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="font-semibold text-slate-900 dark:text-slate-100">Créances clients</h2>
+            <Link
+              to="/historique-ventes"
+              className="text-sm text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+            >
+              Historique des ventes →
+            </Link>
+          </div>
+          {receivables.salesCount === 0 ? (
+            <p className="text-sm text-slate-400 dark:text-slate-500">Aucune créance : toutes les ventes sont payées.</p>
+          ) : (
+            <>
+              <p className="text-2xl font-bold text-red-600 dark:text-red-400">{formatAmount(receivables.total)} Ar</p>
+              <p className="mb-2 text-xs text-slate-500 dark:text-slate-400">
+                restant dû sur {receivables.salesCount} vente{receivables.salesCount > 1 ? "s" : ""} ({receivables.clientsCount}{" "}
+                client{receivables.clientsCount > 1 ? "s" : ""})
+              </p>
+              <p className="text-xs font-medium uppercase tracking-wide text-slate-400 dark:text-slate-500">Les plus anciennes</p>
+              <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+                {receivables.oldest.map((r) => {
+                  const days = Math.floor((now - new Date(r.createdAt).getTime()) / (24 * 60 * 60 * 1000));
+                  return (
+                    <li key={r.saleId}>
+                      <Link
+                        to={`/historique-ventes?sale=${r.saleId}`}
+                        className="-mx-2 flex items-center justify-between rounded px-2 py-2 text-sm transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                      >
+                        <span className="text-slate-700 dark:text-slate-300">
+                          {r.clientName}
+                          <span className="text-slate-400 dark:text-slate-500">
+                            {" "}
+                            — {new Date(r.createdAt).toLocaleDateString()} · {days === 0 ? "aujourd'hui" : `il y a ${days} j`}
+                          </span>
+                        </span>
+                        <span className="font-medium text-red-600 dark:text-red-400">{formatAmount(r.remaining)} Ar</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
+        </div>
       </div>
 
       <div data-tour="dashboard-low-stock" className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
