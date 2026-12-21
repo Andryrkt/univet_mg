@@ -40,7 +40,8 @@ export const guideTasks: GuideTask[] = [
       "Dans « Produits », l'icône « Ajuster le stock » (plus/moins) de chaque ligne permet de corriger une quantité (positive pour ajouter, négative pour retirer), avec un motif optionnel.",
       "Si vous ajoutez du stock, vous pouvez indiquer une date de péremption : elle sera suivie automatiquement (voir « Suivi des lots et des péremptions » ci-dessous). Elle est obligatoire pour les produits marqués « Date de péremption obligatoire ».",
       "Si vous retirez du stock, la quantité est prise par défaut dans le lot qui périme le plus tôt. Le champ « Lot à retirer » permet de choisir un lot précis.",
-      "Le seuil d'alerte stock (dans la fiche produit) déclenche une alerte sur le tableau de bord quand le stock passe en dessous.",
+      "Le seuil d'alerte stock (dans la fiche produit) déclenche une alerte sur le tableau de bord quand le stock vendable (lots périmés non comptés) passe en dessous. Un produit jamais entré en stock est aussi signalé.",
+      "Sur le tableau de bord, « Chiffre d'affaires du jour » compte toutes les ventes non annulées, même à crédit. « Encaissé aujourd'hui » compte l'argent réellement reçu, en espèces et par d'autres moyens. Si de l'argent a été reçu sur une vente annulée ensuite, il est signalé « à rembourser ».",
     ],
   },
   {
