@@ -27,8 +27,18 @@ function StatCard({
   );
 }
 
+type SummaryPeriod = "today" | "7d" | "month";
+
+const PERIOD_OPTIONS: { value: SummaryPeriod; label: string; suffix: string }[] = [
+  { value: "today", label: "Aujourd'hui", suffix: "aujourd'hui" },
+  { value: "7d", label: "7 jours", suffix: "sur 7 jours" },
+  { value: "month", label: "Ce mois", suffix: "ce mois-ci" },
+];
+
 type DashboardData = {
-  today: {
+  summary: {
+    period: SummaryPeriod;
+    from: string;
     salesCount: number;
     revenue: number;
     collected: { total: number; cash: number; other: number; onCancelledSales: number };
@@ -103,6 +113,12 @@ function productLink(productId: string, locationId?: string | null): string {
 }
 
 const LOCATION_STORAGE_KEY = "univet-dashboard-location";
+const PERIOD_STORAGE_KEY = "univet-dashboard-period";
+
+function readStoredPeriod(): SummaryPeriod {
+  const stored = localStorage.getItem(PERIOD_STORAGE_KEY);
+  return PERIOD_OPTIONS.some((o) => o.value === stored) ? (stored as SummaryPeriod) : "today";
+}
 
 export function DashboardPage() {
   const [data, setData] = useState<DashboardData | null>(null);
@@ -110,6 +126,8 @@ export function DashboardPage() {
   const [locations, setLocations] = useState<Location[]>([]);
   // Emplacement filtré ("" = tous), mémorisé dans le navigateur.
   const [locationId, setLocationId] = useState(() => localStorage.getItem(LOCATION_STORAGE_KEY) ?? "");
+  // Période des chiffres de synthèse, mémorisée dans le navigateur.
+  const [period, setPeriod] = useState<SummaryPeriod>(readStoredPeriod);
 
   useEffect(() => {
     api
@@ -126,9 +144,10 @@ export function DashboardPage() {
   useEffect(() => {
     if (locationId) localStorage.setItem(LOCATION_STORAGE_KEY, locationId);
     else localStorage.removeItem(LOCATION_STORAGE_KEY);
+    localStorage.setItem(PERIOD_STORAGE_KEY, period);
     let cancelled = false;
     // Le serveur calcule « aujourd'hui » selon le fuseau horaire du navigateur.
-    const params = new URLSearchParams({ tzOffset: String(new Date().getTimezoneOffset()) });
+    const params = new URLSearchParams({ tzOffset: String(new Date().getTimezoneOffset()), period });
     if (locationId) params.set("locationId", locationId);
     api
       .get<DashboardData>(`/dashboard?${params.toString()}`)
@@ -144,13 +163,14 @@ export function DashboardPage() {
     return () => {
       cancelled = true;
     };
-  }, [locationId]);
+  }, [locationId, period]);
 
   if (error) return <p className="rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{error}</p>;
   if (!data) return <p className="text-slate-400 dark:text-slate-500">Chargement…</p>;
 
-  const { today, lowStock, expiring, slowMoving, settings, cashRegisters, receivables } = data;
+  const { summary, lowStock, expiring, slowMoving, settings, cashRegisters, receivables } = data;
   const now = Date.now();
+  const suffix = PERIOD_OPTIONS.find((o) => o.value === summary.period)?.suffix ?? "";
 
   return (
     <div className="space-y-6">
@@ -173,39 +193,64 @@ export function DashboardPage() {
         </label>
       </div>
 
+      <div data-tour="dashboard-period" className="flex flex-wrap items-center gap-2">
+        <div className="inline-flex rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800" role="group" aria-label="Période des chiffres">
+          {PERIOD_OPTIONS.map((o) => (
+            <button
+              key={o.value}
+              type="button"
+              onClick={() => setPeriod(o.value)}
+              aria-pressed={period === o.value}
+              className={`rounded-md px-3 py-1 text-sm font-medium transition ${
+                period === o.value
+                  ? "bg-white text-slate-900 shadow-sm dark:bg-slate-950 dark:text-slate-100"
+                  : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+              }`}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+        {summary.period !== "today" && (
+          <span className="text-xs text-slate-400 dark:text-slate-500">
+            du {new Date(summary.from).toLocaleDateString()} à aujourd'hui
+          </span>
+        )}
+      </div>
+
       <div data-tour="dashboard-stats" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <StatCard label="Ventes aujourd'hui" value={today.salesCount}>
+        <StatCard label={`Ventes ${suffix}`} value={summary.salesCount}>
           <p>Ventes annulées non comptées</p>
         </StatCard>
-        <StatCard label="Chiffre d'affaires du jour" value={`${formatAmount(today.revenue)} Ar`}>
+        <StatCard label={`Chiffre d'affaires ${suffix}`} value={`${formatAmount(summary.revenue)} Ar`}>
           <p>Montant total des ventes, payées ou non</p>
         </StatCard>
-        <StatCard label="Encaissé aujourd'hui" value={`${formatAmount(today.collected.total)} Ar`}>
+        <StatCard label={`Encaissé ${suffix}`} value={`${formatAmount(summary.collected.total)} Ar`}>
           <p>
-            Espèces {formatAmount(today.collected.cash)} Ar · Autre {formatAmount(today.collected.other)} Ar
+            Espèces {formatAmount(summary.collected.cash)} Ar · Autre {formatAmount(summary.collected.other)} Ar
           </p>
-          {today.collected.onCancelledSales > 0 && (
+          {summary.collected.onCancelledSales > 0 && (
             <p className="font-medium text-amber-600 dark:text-amber-400">
-              dont {formatAmount(today.collected.onCancelledSales)} Ar sur des ventes annulées — à rembourser
+              dont {formatAmount(summary.collected.onCancelledSales)} Ar sur des ventes annulées — à rembourser
             </p>
           )}
         </StatCard>
-        <StatCard label="Dépenses du jour" value={`${formatAmount(today.expenses)} Ar`} />
-        {today.profit && (
+        <StatCard label={`Dépenses ${suffix}`} value={`${formatAmount(summary.expenses)} Ar`} />
+        {summary.profit && (
           <StatCard
-            label="Bénéfice du jour"
-            value={`${formatAmount(today.profit.net)} Ar`}
-            valueClassName={today.profit.net < 0 ? "text-red-600 dark:text-red-400" : "text-green-600 dark:text-green-400"}
+            label={`Bénéfice ${suffix}`}
+            value={`${formatAmount(summary.profit.net)} Ar`}
+            valueClassName={summary.profit.net < 0 ? "text-red-600 dark:text-red-400" : "text-green-600 dark:text-green-400"}
           >
             <p>
-              Ventes {formatAmount(today.profit.revenue)} Ar − coût d'achat {formatAmount(today.profit.costOfGoods)} Ar −
-              dépenses {formatAmount(today.profit.expenses)} Ar
+              Ventes {formatAmount(summary.profit.revenue)} Ar − coût d'achat {formatAmount(summary.profit.costOfGoods)} Ar −
+              dépenses {formatAmount(summary.profit.expenses)} Ar
             </p>
             <p>Coût calculé au prix d'achat actuel des produits</p>
-            {today.profit.productsWithoutCost > 0 && (
+            {summary.profit.productsWithoutCost > 0 && (
               <p className="font-medium text-amber-600 dark:text-amber-400">
-                {today.profit.productsWithoutCost} produit{today.profit.productsWithoutCost > 1 ? "s" : ""} vendu
-                {today.profit.productsWithoutCost > 1 ? "s" : ""} sans prix d'achat : bénéfice surestimé
+                {summary.profit.productsWithoutCost} produit{summary.profit.productsWithoutCost > 1 ? "s" : ""} vendu
+                {summary.profit.productsWithoutCost > 1 ? "s" : ""} sans prix d'achat : bénéfice surestimé
               </p>
             )}
           </StatCard>

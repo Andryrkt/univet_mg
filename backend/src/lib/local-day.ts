@@ -18,3 +18,22 @@ export function startOfLocalDay(tzOffsetMinutes: number): Date {
 export function localDayKey(date: Date, tzOffsetMinutes: number): string {
   return new Date(date.getTime() - tzOffsetMinutes * 60 * 1000).toISOString().slice(0, 10);
 }
+
+// Début (instant UTC) du premier jour du mois local courant du navigateur.
+export function startOfLocalMonth(tzOffsetMinutes: number): Date {
+  const offsetMs = tzOffsetMinutes * 60 * 1000;
+  const localNow = new Date(Date.now() - offsetMs);
+  return new Date(Date.UTC(localNow.getUTCFullYear(), localNow.getUTCMonth(), 1) + offsetMs);
+}
+
+export const SUMMARY_PERIODS = ["today", "7d", "month"] as const;
+export type SummaryPeriod = (typeof SUMMARY_PERIODS)[number];
+
+// Plage [gte, lt) d'une période de synthèse, aujourd'hui inclus.
+export function summaryRange(period: SummaryPeriod, tzOffsetMinutes: number): { gte: Date; lt: Date } {
+  const dayStart = startOfLocalDay(tzOffsetMinutes);
+  const lt = new Date(dayStart.getTime() + DAY_MS);
+  if (period === "7d") return { gte: new Date(dayStart.getTime() - 6 * DAY_MS), lt };
+  if (period === "month") return { gte: startOfLocalMonth(tzOffsetMinutes), lt };
+  return { gte: dayStart, lt };
+}
