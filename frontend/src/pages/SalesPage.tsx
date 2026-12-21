@@ -34,6 +34,14 @@ export type SellOption = {
 
 type CartLine = { key: string; quantity: number };
 
+type LastSale = { id: string; total: number; amountPaid: number; change: number; clientName: string; ticketOpened: boolean };
+
+const AUTO_TICKET_KEY = "univet-ticket-auto";
+
+function ticketUrl(saleId: string): string {
+  return `/ventes/${saleId}/ticket?imprimer=1`;
+}
+
 export function buildSellOptions(products: Product[], locationId: string): SellOption[] {
   const options: SellOption[] = [];
   for (const p of products) {
@@ -74,6 +82,10 @@ export function SalesPage() {
   // Brouillon restauré au chargement (nombre de lignes reprises), et garde pour
   // ne rien enregistrer avant cette restauration.
   const [restoredLines, setRestoredLines] = useState(0);
+  // Vente qui vient d'être validée : récapitulatif avec ticket / nouvelle vente.
+  const [lastSale, setLastSale] = useState<LastSale | null>(null);
+  // Préférence (par navigateur) : ouvrir et imprimer le ticket dès la validation.
+  const [autoTicket, setAutoTicket] = useState(() => localStorage.getItem(AUTO_TICKET_KEY) === "1");
   const draftReadyRef = useRef(false);
   const [clients, setClients] = useState<Client[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -287,6 +299,9 @@ export function SalesPage() {
     }
     setSaving(true);
     setError(null);
+    // Onglet du ticket ouvert tout de suite (pendant le clic) pour ne pas être
+    // bloqué par le navigateur, puis dirigé vers le ticket une fois la vente créée.
+    const ticketWindow = autoTicket ? window.open("about:blank", "_blank") : null;
     try {
       const sale = await api.post<{ id: string }>("/sales", {
         clientId,
@@ -317,6 +332,15 @@ export function SalesPage() {
         }),
       });
       if (userId) clearCartDraft(userId);
+      if (ticketWindow) ticketWindow.location.href = ticketUrl(sale.id);
+      setLastSale({
+        id: sale.id,
+        total,
+        amountPaid,
+        change,
+        clientName: isWalkInClient(clientId) ? "Client de passage" : (clients.find((c) => c.id === clientId)?.name ?? ""),
+        ticketOpened: !!ticketWindow,
+      });
       setCart([]);
       setAnimalId("");
       setDiscountOpen(false);
@@ -328,12 +352,31 @@ export function SalesPage() {
       setPaymentMethod("CASH");
       setOtherPart("");
       setCashReceived("");
-      navigate(`/historique-ventes?sale=${sale.id}`);
+      // Stock à jour pour la vente suivante.
+      api
+        .get<Product[]>("/products")
+        .then((p) => setProducts(p.filter((pr) => pr.isActive)))
+        .catch(() => {});
     } catch (e) {
+      ticketWindow?.close();
       setError(e instanceof ApiError ? e.message : "Erreur lors de la vente");
     } finally {
       setSaving(false);
     }
+  }
+
+  // Nouvelle vente : client de passage par défaut, curseur sur la recherche de produit.
+  function startNewSale() {
+    setLastSale(null);
+    if (clients.some((c) => isWalkInClient(c.id))) setClientId(WALK_IN_CLIENT_ID);
+    else setClientId("");
+    setAnimalId("");
+    window.setTimeout(() => document.querySelector<HTMLInputElement>('[data-tour="sale-product"] input')?.focus(), 50);
+  }
+
+  function toggleAutoTicket(value: boolean) {
+    setAutoTicket(value);
+    localStorage.setItem(AUTO_TICKET_KEY, value ? "1" : "0");
   }
 
   const walkIn = isWalkInClient(clientId);
@@ -798,6 +841,63 @@ export function SalesPage() {
           </Button>
         </div>
       </div>
+
+      <Modal open={!!lastSale} onClose={startNewSale} title="Vente enregistrée">
+        {lastSale && (
+          <div className="space-y-4">
+            <div className="space-y-1 rounded-lg bg-slate-50 p-3 text-sm text-slate-700 dark:bg-slate-950 dark:text-slate-300">
+              {lastSale.clientName && <p>{lastSale.clientName}</p>}
+              <p className="flex justify-between text-base font-semibold text-slate-900 dark:text-slate-100">
+                <span>Total</span>
+                <span>{formatAmount(lastSale.total)} Ar</span>
+              </p>
+              <p className="flex justify-between">
+                <span>Payé</span>
+                <span>{formatAmount(lastSale.amountPaid)} Ar</span>
+              </p>
+              {lastSale.total - lastSale.amountPaid > 0 && (
+                <p className="flex justify-between font-medium text-amber-700 dark:text-amber-300">
+                  <span>Reste dû</span>
+                  <span>{formatAmount(lastSale.total - lastSale.amountPaid)} Ar</span>
+                </p>
+              )}
+              {lastSale.change > 0 && (
+                <p className="flex justify-between font-semibold text-green-700 dark:text-green-400">
+                  <span>Rendu à remettre</span>
+                  <span>{formatAmount(lastSale.change)} Ar</span>
+                </p>
+              )}
+            </div>
+            {lastSale.ticketOpened && (
+              <p className="text-xs text-slate-500 dark:text-slate-400">Le ticket s'est ouvert dans un nouvel onglet pour impression.</p>
+            )}
+            <div className="grid grid-cols-2 gap-2">
+              <Button type="button" variant="secondary" onClick={() => window.open(ticketUrl(lastSale.id), "_blank")}>
+                Imprimer le ticket
+              </Button>
+              <Button type="button" variant="secondary" onClick={() => window.open(`/ventes/${lastSale.id}/imprimer`, "_blank")}>
+                Facture
+              </Button>
+            </div>
+            <Button type="button" className="w-full" onClick={startNewSale} autoFocus>
+              Nouvelle vente
+            </Button>
+            <div className="flex items-center justify-between gap-3 text-sm">
+              <label className="flex items-center gap-2 text-slate-600 dark:text-slate-400">
+                <input type="checkbox" checked={autoTicket} onChange={(e) => toggleAutoTicket(e.target.checked)} />
+                Imprimer le ticket automatiquement
+              </label>
+              <button
+                type="button"
+                onClick={() => navigate(`/historique-ventes?sale=${lastSale.id}`)}
+                className="text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+              >
+                Voir dans l'historique
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       <Modal open={clientModalOpen} onClose={() => setClientModalOpen(false)} title="Nouveau client">
         <form onSubmit={handleCreateClient} className="space-y-3">

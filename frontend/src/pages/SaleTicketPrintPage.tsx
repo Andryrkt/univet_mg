@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../lib/api";
 import { useSettings } from "../context/SettingsContext";
 import type { Sale } from "../lib/types";
@@ -16,6 +16,11 @@ export function SaleTicketPrintPage() {
   const { id } = useParams<{ id: string }>();
   const { settings } = useSettings();
   const navigate = useNavigate();
+  // ?imprimer=1 : ouvert depuis le point de vente juste après la vente →
+  // impression lancée d'office, onglet refermé ensuite.
+  const [searchParams] = useSearchParams();
+  const autoPrint = searchParams.get("imprimer") === "1";
+  const openedFromSale = autoPrint && !!window.opener;
   const [sale, setSale] = useState<Sale | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -31,6 +36,20 @@ export function SaleTicketPrintPage() {
       .catch((e) => setError(e instanceof ApiError ? e.message : "Erreur de chargement"))
       .finally(() => setLoading(false));
   }, [id]);
+
+  useEffect(() => {
+    if (!sale || !autoPrint) return;
+    const closeAfterPrint = () => {
+      if (openedFromSale) window.close();
+    };
+    window.addEventListener("afterprint", closeAfterPrint);
+    // Laisse le temps au ticket (logo, polices) de s'afficher avant d'imprimer.
+    const timer = window.setTimeout(() => window.print(), 300);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("afterprint", closeAfterPrint);
+    };
+  }, [sale, autoPrint, openedFromSale]);
 
   if (loading) return <p className="p-6 text-slate-400">Chargement…</p>;
   if (error || !sale) return <p className="p-6 text-red-600">{error ?? "Vente introuvable"}</p>;
@@ -51,8 +70,11 @@ export function SaleTicketPrintPage() {
       <style>{"@media print { @page { size: 80mm auto; margin: 4mm; } }"}</style>
 
       <div className="mx-auto flex w-[300px] justify-between pb-4 print:hidden">
-        <button onClick={() => navigate(-1)} className="text-sm text-slate-500 hover:text-slate-900">
-          ← Retour
+        <button
+          onClick={() => (openedFromSale ? window.close() : navigate(-1))}
+          className="text-sm text-slate-500 hover:text-slate-900"
+        >
+          {openedFromSale ? "Fermer" : "← Retour"}
         </button>
         <Button onClick={() => window.print()}>Imprimer</Button>
       </div>
