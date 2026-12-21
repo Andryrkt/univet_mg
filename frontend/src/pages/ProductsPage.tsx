@@ -3,7 +3,17 @@ import { useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import type { Product, Category, Unit, Location } from "../lib/types";
-import { buildCategoryTree } from "../lib/categoryTree";
+import { buildCategoryTree, collectCategoryDescendantIds } from "../lib/categoryTree";
+import { useSettings } from "../context/SettingsContext";
+import {
+  filterProducts,
+  sortProducts,
+  stockAt,
+  type ActiveFilter,
+  type SortDir,
+  type SortKey,
+  type StockState,
+} from "../lib/product-filters";
 import { generateCategoryCode } from "../lib/categoryCode";
 import { formatAmount } from "../lib/format";
 import { Button } from "../components/ui/Button";
@@ -20,9 +30,8 @@ import { TableContainer } from "../components/ui/TableContainer";
 import { Pagination } from "../components/ui/Pagination";
 import { expiredQuantity, formatExpiryDate, isExpired } from "../lib/expiry";
 
-function totalStock(product: Product): number {
-  return product.stocks.reduce((sum, s) => sum + s.quantity, 0);
-}
+const filterSelectClass =
+  "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-900 focus:border-slate-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100";
 
 type FormState = {
   name: string;
@@ -63,6 +72,13 @@ export function ProductsPage() {
   const [form, setForm] = useState<FormState>(emptyForm);
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
+  const [locationFilter, setLocationFilter] = useState("");
+  const [stockStateFilter, setStockStateFilter] = useState<StockState>("");
+  const [activeFilter, setActiveFilter] = useState<ActiveFilter>("all");
+  const [sortKey, setSortKey] = useState<SortKey>("name");
+  const [sortDir, setSortDir] = useState<SortDir>("asc");
+  const { settings } = useSettings();
   const [searchParams, setSearchParams] = useSearchParams();
   // Produit mis en évidence après un lien depuis le tableau de bord.
   const [highlightId, setHighlightId] = useState<string | null>(null);
@@ -217,6 +233,11 @@ export function ProductsPage() {
     if (!productId) return;
     const product = products.find((p) => p.id === productId);
     if (product) {
+      // Lien depuis le tableau de bord : filtres effacés pour que le produit soit visible.
+      setCategoryFilter("");
+      setLocationFilter("");
+      setStockStateFilter("");
+      setActiveFilter("all");
       setSearch(product.name);
       setHighlightId(product.id);
       if (searchParams.get("ajuster") === "1" && canWrite) {
@@ -335,19 +356,66 @@ export function ProductsPage() {
   const sellUnitsTarget = products.find((p) => p.id === sellUnitsTargetId) ?? null;
   const batchesAtLocation = adjustTarget?.batches.filter((b) => b.locationId === adjustForm.locationId) ?? [];
 
-  const filteredProducts = search
-    ? products.filter((p) => {
-        const q = search.toLowerCase();
-        return (
-          p.name.toLowerCase().includes(q) ||
-          (p.sku ?? "").toLowerCase().includes(q) ||
-          p.category.name.toLowerCase().includes(q) ||
-          p.unit.name.toLowerCase().includes(q)
-        );
-      })
-    : products;
+  // Catégorie choisie : elle et toutes ses sous-catégories.
+  const categoryIds = categoryFilter
+    ? new Set([categoryFilter, ...collectCategoryDescendantIds(categories, categoryFilter)])
+    : null;
+  const filteredProducts = sortProducts(
+    filterProducts(
+      products,
+      { search, categoryIds, locationId: locationFilter, stockState: stockStateFilter, active: activeFilter },
+      settings?.expiryAlertDays ?? 90
+    ),
+    sortKey,
+    sortDir,
+    locationFilter
+  );
+  const hasFilters = Boolean(search || categoryFilter || locationFilter || stockStateFilter || activeFilter !== "all");
+  const locationName = locations.find((l) => l.id === locationFilter)?.name;
 
-  const { page, setPage, total, totalPages, pageItems: pagedProducts } = useClientPagination(filteredProducts, search);
+  function resetFilters() {
+    setSearch("");
+    setCategoryFilter("");
+    setLocationFilter("");
+    setStockStateFilter("");
+    setActiveFilter("all");
+  }
+
+  function toggleSort(key: SortKey) {
+    if (sortKey === key) {
+      setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setSortKey(key);
+      // Prix et stock : du plus grand au plus petit d'abord.
+      setSortDir(key === "name" || key === "category" ? "asc" : "desc");
+    }
+  }
+
+  function sortHeader(key: SortKey, label: string, align: "left" | "right" = "left") {
+    const active = sortKey === key;
+    return (
+      <th
+        aria-sort={active ? (sortDir === "asc" ? "ascending" : "descending") : "none"}
+        className={`px-4 py-2 font-medium text-slate-600 dark:text-slate-400 ${align === "right" ? "text-right" : "text-left"}`}
+      >
+        <button
+          type="button"
+          onClick={() => toggleSort(key)}
+          className={`inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-slate-100 ${active ? "text-slate-900 dark:text-slate-100" : ""}`}
+        >
+          {label}
+          <span aria-hidden="true" className={`text-xs ${active ? "" : "opacity-30"}`}>
+            {active ? (sortDir === "asc" ? "▲" : "▼") : "▲"}
+          </span>
+        </button>
+      </th>
+    );
+  }
+
+  const { page, setPage, total, totalPages, pageItems: pagedProducts } = useClientPagination(
+    filteredProducts,
+    `${search}|${categoryFilter}|${locationFilter}|${stockStateFilter}|${activeFilter}|${sortKey}|${sortDir}`
+  );
 
   if (loading) return <p className="text-slate-400 dark:text-slate-500">Chargement…</p>;
 
@@ -372,7 +440,68 @@ export function ProductsPage() {
         )}
       </div>
 
-      <SearchInput value={search} onChange={setSearch} placeholder="Rechercher par nom, référence, catégorie…" className="max-w-sm" />
+      <div data-tour="product-filters" className="flex flex-wrap items-end gap-3">
+        <SearchInput value={search} onChange={setSearch} placeholder="Rechercher par nom, référence, catégorie…" className="max-w-sm" />
+        <label className="flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-300">
+          Catégorie
+          <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className={filterSelectClass}>
+            <option value="">Toutes</option>
+            {buildCategoryTree(categories).map((c) => (
+              <option key={c.id} value={c.id}>
+                {"— ".repeat(c.depth)}
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-300">
+          <span className="inline-flex items-center gap-1.5">
+            Emplacement
+            <HelpTooltip text="Affiche le stock de cet emplacement seulement ; le filtre « Stock » s'y applique aussi." />
+          </span>
+          <select value={locationFilter} onChange={(e) => setLocationFilter(e.target.value)} className={filterSelectClass}>
+            <option value="">Tous</option>
+            {locations.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-300">
+          <span className="inline-flex items-center gap-1.5">
+            Stock
+            <HelpTooltip
+              text={`Calculé sur le stock vendable (lots périmés déduits). Rupture : plus rien à vendre. Stock bas : sous le seuil d'alerte. Péremption proche : lots qui périment dans les ${settings?.expiryAlertDays ?? 90} jours (réglable dans Paramètres).`}
+            />
+          </span>
+          <select value={stockStateFilter} onChange={(e) => setStockStateFilter(e.target.value as StockState)} className={filterSelectClass}>
+            <option value="">Tous</option>
+            <option value="out">En rupture</option>
+            <option value="low">Stock bas</option>
+            <option value="expired">Lots périmés</option>
+            <option value="expiring">Péremption proche</option>
+            <option value="ok">Stock normal</option>
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-300">
+          État
+          <select value={activeFilter} onChange={(e) => setActiveFilter(e.target.value as ActiveFilter)} className={filterSelectClass}>
+            <option value="all">Tous</option>
+            <option value="active">Actifs</option>
+            <option value="inactive">Désactivés</option>
+          </select>
+        </label>
+        {hasFilters && (
+          <button
+            type="button"
+            onClick={resetFilters}
+            className="pb-2 text-sm text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+          >
+            Réinitialiser les filtres
+          </button>
+        )}
+      </div>
 
       {error && <p className="rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
 
@@ -380,12 +509,12 @@ export function ProductsPage() {
         <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-sm">
           <thead className="bg-slate-50 dark:bg-slate-950">
             <tr>
-              <th className="px-4 py-2 text-left font-medium text-slate-600 dark:text-slate-400">Nom</th>
-              <th className="px-4 py-2 text-left font-medium text-slate-600 dark:text-slate-400">Catégorie</th>
+              {sortHeader("name", "Nom")}
+              {sortHeader("category", "Catégorie")}
               <th className="px-4 py-2 text-left font-medium text-slate-600 dark:text-slate-400">Unité</th>
-              {canWrite && <th className="px-4 py-2 text-right font-medium text-slate-600 dark:text-slate-400">Prix achat</th>}
-              <th className="px-4 py-2 text-right font-medium text-slate-600 dark:text-slate-400">Prix vente</th>
-              <th className="px-4 py-2 text-right font-medium text-slate-600 dark:text-slate-400">Stock total</th>
+              {canWrite && sortHeader("purchasePrice", "Prix achat", "right")}
+              {sortHeader("sellingPrice", "Prix vente", "right")}
+              {sortHeader("stock", locationName ? `Stock — ${locationName}` : "Stock total", "right")}
               {canWrite && (
                 <th className="px-4 py-2 text-right font-medium text-slate-600 dark:text-slate-400">
                   <span className="inline-flex items-center justify-end gap-1.5">
@@ -400,7 +529,7 @@ export function ProductsPage() {
             {filteredProducts.length === 0 && (
               <tr>
                 <td colSpan={canWrite ? 7 : 5} className="px-4 py-6 text-center text-slate-400 dark:text-slate-500">
-                  {search
+                  {hasFilters
                     ? "Aucun résultat"
                     : canWrite
                       ? "Aucun produit. Cliquez sur « Ajouter » pour créer le premier."
@@ -440,10 +569,12 @@ export function ProductsPage() {
                 <td className="px-4 py-2 text-right text-slate-700 dark:text-slate-300">{formatAmount(p.sellingPrice)}</td>
                 <td
                   className={`px-4 py-2 text-right font-medium ${
-                    totalStock(p) <= p.alertThreshold ? "text-red-600 dark:text-red-400" : "text-slate-700 dark:text-slate-300"
+                    stockAt(p, locationFilter || undefined) <= p.alertThreshold
+                      ? "text-red-600 dark:text-red-400"
+                      : "text-slate-700 dark:text-slate-300"
                   }`}
                 >
-                  {totalStock(p)}
+                  {stockAt(p, locationFilter || undefined)}
                 </td>
                 {canWrite && (
                   <td className="px-4 py-2">

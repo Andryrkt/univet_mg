@@ -169,14 +169,14 @@ export const guides: Guide[] = [
         roles: MANAGERS,
       },
       {
-        target: "search",
-        title: "Rechercher",
-        text: "Filtrez la liste par nom, référence ou catégorie.",
+        target: "product-filters",
+        title: "Rechercher et filtrer",
+        text: "Cherchez par nom, référence, catégorie ou unité, puis affinez : catégorie (sous-catégories comprises), emplacement (la colonne Stock montre alors le stock de cet emplacement), état du stock (rupture, stock bas, lots périmés, péremption proche, normal) et produits actifs ou désactivés. « Réinitialiser les filtres » efface tout.",
       },
       {
         target: "table",
         title: "La liste des produits",
-        text: "Le code à 3 lettres indique la catégorie. Les produits désactivés apparaissent grisés. Un badge rouge « X périmés » signale du stock périmé, non vendable.",
+        text: "Le code à 3 lettres indique la catégorie. Les produits désactivés apparaissent grisés. Un badge rouge « X périmés » signale du stock périmé, non vendable. Cliquez sur un en-tête (Nom, Catégorie, Prix, Stock) pour trier ; un second clic inverse l'ordre.",
       },
       {
         target: "row-actions",
