@@ -34,7 +34,8 @@ export type UserSession = {
 
 export type Unit = { id: string; name: string; symbol: string | null };
 
-export type ExpenseCategory = { id: string; name: string };
+// monthlyBudget : budget mensuel en Ar (tous emplacements), null = aucun.
+export type ExpenseCategory = { id: string; name: string; monthlyBudget?: string | null };
 
 export type Expense = {
   id: string;

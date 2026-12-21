@@ -6,6 +6,9 @@ import { formatAmount } from "../lib/format";
 import { HelpTooltip } from "../components/ui/HelpTooltip";
 import { monthLabel, shiftMonth, useExpenseReport } from "../lib/expense-report";
 import { CategoryBreakdown, ChangeText, ExpenseMonthlyChart } from "../components/expenses/ExpenseReportCharts";
+import { BudgetGauge } from "../components/expenses/BudgetGauge";
+import { useBudgets } from "../lib/expense-budgets";
+import { useAuth } from "../context/AuthContext";
 
 const MONTH_CHOICES = [6, 12] as const;
 
@@ -20,6 +23,10 @@ export function ExpenseReportPage() {
   const [locationId, setLocationId] = useState("");
   const [locations, setLocations] = useState<Location[]>([]);
   const { report, error } = useExpenseReport({ months, month, locationId });
+  const { user } = useAuth();
+  const isManager = user?.role === "ADMIN" || user?.role === "MODERATOR";
+  // Budgets du mois affiché (tous emplacements : un budget n'est pas par site).
+  const budgets = useBudgets(report?.month ?? "");
 
   useEffect(() => {
     api
@@ -122,6 +129,45 @@ export function ExpenseReportPage() {
               Par catégorie — <span className="capitalize">{monthLabel(selected)}</span>
             </h2>
             <CategoryBreakdown categories={report.categories} month={selected} total={report.total} />
+          </section>
+
+          <section
+            data-tour="expense-report-budgets"
+            className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+          >
+            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="font-semibold text-slate-900 dark:text-slate-100">
+                Budgets — <span className="capitalize">{monthLabel(selected)}</span>
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Tous emplacements{locationId ? " (le filtre d'emplacement ne s'applique pas aux budgets)" : ""} · repère gris : alerte à 80 %
+              </p>
+            </div>
+            {budgets === null ? (
+              <p className="text-sm text-slate-400 dark:text-slate-500">Chargement…</p>
+            ) : budgets.length === 0 ? (
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                Aucun budget défini.
+                {isManager ? (
+                  <>
+                    {" "}
+                    Fixez un budget mensuel par catégorie dans{" "}
+                    <Link to="/categories-depenses" className="underline hover:text-slate-900 dark:hover:text-slate-100">
+                      Catégories de dépenses
+                    </Link>
+                    .
+                  </>
+                ) : (
+                  " Un Admin ou un Modérateur peut en fixer dans « Catégories de dépenses »."
+                )}
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                {budgets.map((b) => (
+                  <BudgetGauge key={b.categoryId} line={b} />
+                ))}
+              </div>
+            )}
           </section>
         </>
       )}

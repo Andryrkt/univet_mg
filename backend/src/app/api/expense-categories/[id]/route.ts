@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireRole, handleApiError } from "@/lib/api-helpers";
+import { parseBudget } from "@/lib/expense-budgets";
 
 export async function PATCH(request: Request, { params }: { params: { id: string } }) {
   try {
@@ -9,7 +10,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
 
     const category = await prisma.expenseCategory.update({
       where: { id: params.id },
-      data: { name: body.name },
+      data: { name: body.name, monthlyBudget: parseBudget(body.monthlyBudget) },
     });
     return NextResponse.json(category);
   } catch (error) {

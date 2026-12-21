@@ -7,6 +7,7 @@ import type { Location } from "../lib/types";
 import { SalesTrendChart } from "../components/dashboard/SalesTrendChart";
 import { TopProducts } from "../components/dashboard/TopProducts";
 import { ExpensesMonthCard } from "../components/dashboard/ExpensesMonthCard";
+import { BudgetAlert } from "../components/dashboard/BudgetAlert";
 
 function StatCard({
   label,
@@ -286,6 +287,8 @@ export function DashboardPage() {
         </div>
         <TopProducts locationId={locationId} />
       </div>
+
+      <BudgetAlert />
 
       <ExpensesMonthCard locationId={locationId} />
 

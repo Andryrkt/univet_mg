@@ -16,6 +16,8 @@ export type CrudField<T> = {
   label: string;
   required?: boolean;
   help?: string;
+  type?: "text" | "number";
+  placeholder?: string;
 };
 
 export type CrudColumn<T> = {
@@ -212,6 +214,9 @@ export function SimpleCrudPage<T extends { id: string }>({
                 )
               }
               required={f.required}
+              type={f.type ?? "text"}
+              min={f.type === "number" ? 0 : undefined}
+              placeholder={f.placeholder}
               value={form[f.name] ?? ""}
               onChange={(e) => setForm((prev) => ({ ...prev, [f.name]: e.target.value }))}
             />

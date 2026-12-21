@@ -129,6 +129,11 @@ export const guides: Guide[] = [
         text: "Les 5 produits qui ont rapporté le plus sur les 7 ou 30 derniers jours : montant, quantité vendue (en unité de stock, ventes à la boîte converties), nombre de ventes et part du chiffre d'affaires.",
       },
       {
+        target: "dashboard-budgets",
+        title: "Alerte budgets",
+        text: "N'apparaît que si un budget mensuel est dépassé ou atteint 80 % ce mois-ci (tous emplacements) : jauge de chaque catégorie concernée et lien vers les budgets du rapport.",
+      },
+      {
         target: "dashboard-expenses",
         title: "Dépenses par mois",
         text: "Les dépenses des 6 derniers mois (annulées exclues) et les principales catégories du mois en cours, comparées au mois précédent (repère gris). Cliquez sur un mois pour voir ses catégories ; « Voir le rapport » ouvre le rapport complet.",
@@ -639,6 +644,11 @@ export const guides: Guide[] = [
         text: "Catégorie, emplacement, montant, mode de paiement, bénéficiaire (un fournisseur ou un nom libre : propriétaire, JIRAMA, prestataire…) et note éventuelle. Une dépense en espèces sort du tiroir : la caisse de l'emplacement doit être ouverte, le formulaire affiche les espèces disponibles et refuse un montant supérieur. Sinon, choisissez « Autre ».",
       },
       {
+        target: "expense-budget",
+        title: "Budget de la catégorie",
+        text: "Si la catégorie choisie a un budget mensuel, le formulaire affiche ce qui a déjà été dépensé ce mois-ci et prévient si la nouvelle dépense le ferait dépasser (sans l'empêcher).",
+      },
+      {
         target: "expense-approval",
         title: "Dépense à valider",
         text: "Si un plafond est fixé dans Paramètres, la dépense d'un vendeur au-delà de ce montant reste « à valider » : elle ne compte pas tant qu'un Admin ou un Modérateur ne l'a pas validée. En espèces, ne sortez pas l'argent avant la validation : il est déduit de la caisse à ce moment-là.",
@@ -696,6 +706,11 @@ export const guides: Guide[] = [
         text: "Une colonne par mois ; survolez-la pour le détail espèces / autre et la variation. Cliquez sur un mois pour le choisir. « Tableau » affiche les mêmes chiffres en liste.",
       },
       {
+        target: "expense-report-budgets",
+        title: "Budgets",
+        text: "Pour chaque catégorie qui a un budget mensuel : jauge de ce qui est dépensé dans le mois choisi (tous emplacements). Bleu : normal ; orange : 80 % atteints ; rouge : dépassé. Les dépenses encore à valider sont indiquées à part. Les budgets se fixent dans « Catégories de dépenses ».",
+      },
+      {
         target: "expense-report-categories",
         title: "Par catégorie",
         text: "Pour le mois choisi : montant de chaque catégorie (barre bleue), montant du mois précédent (repère gris) et variation. Une catégorie sans dépense ce mois-ci mais présente le mois précédent apparaît à zéro. « Tableau » ajoute la part du mois et l'écart en Ar.",
@@ -710,10 +725,14 @@ export const guides: Guide[] = [
     roles: MANAGERS,
     steps: [
       { title: "Catégories de dépenses", text: "Classez vos dépenses (loyer, salaires, transport, fournitures…)." },
-      { target: "add", title: "Ajouter une catégorie", text: "Elle sera aussitôt proposée dans la page Dépenses." },
+      {
+        target: "add",
+        title: "Ajouter une catégorie",
+        text: "Elle sera aussitôt proposée dans la page Dépenses. Vous pouvez lui fixer un budget mensuel (facultatif, tous emplacements confondus).",
+      },
       { target: "search", title: "Rechercher", text: "Filtrez la liste." },
-      { target: "table", title: "La liste", text: "Toutes les catégories." },
-      { target: "row-actions", title: "Les actions", text: "Renommez ou supprimez une catégorie." },
+      { target: "table", title: "La liste", text: "Toutes les catégories, avec leur budget mensuel." },
+      { target: "row-actions", title: "Les actions", text: "Renommez une catégorie, changez ou retirez son budget (champ vide), ou supprimez-la." },
     ],
   },
 
