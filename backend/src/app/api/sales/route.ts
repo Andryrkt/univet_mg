@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { Prisma } from "@prisma/client";
+import { Prisma, type PaymentMethod } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { saleDetailInclude } from "@/lib/sale-include";
 import { requireRole, ApiError, handleApiError } from "@/lib/api-helpers";
@@ -8,6 +8,7 @@ import { requireOpenCashSession } from "@/lib/open-cash-session";
 import { WALK_IN_CLIENT_ID } from "@/lib/walk-in-client";
 import { buildSalesWhere } from "@/lib/sales-filters";
 import { resolveSaleAnimal } from "@/lib/sale-animal";
+import { parseSalePayments } from "@/lib/sale-payments";
 import { parsePagination, paginatedResponse } from "@/lib/pagination";
 
 export async function GET(request: Request) {
@@ -154,8 +155,13 @@ export async function POST(request: Request) {
         discountAmount.greaterThan(0) && typeof body.discountReason === "string" && body.discountReason.trim() ? body.discountReason.trim() : null;
       totalAmount = itemsTotal.sub(discountAmount);
 
-      const amountPaid: Prisma.Decimal =
-        body.amountPaid === undefined || body.amountPaid === null
+      // Paiement : soit un seul mode (amountPaid + method + cashReceived), soit
+      // un paiement mixte « payments » : une part en espèces et une part par un
+      // autre moyen (Mvola, carte…), au plus une de chaque.
+      const paymentsData = parseSalePayments(body);
+      const amountPaid: Prisma.Decimal = paymentsData
+        ? paymentsData.reduce((sum, p) => sum.add(p.amount), new Prisma.Decimal(0))
+        : body.amountPaid === undefined || body.amountPaid === null
           ? totalAmount
           : new Prisma.Decimal(body.amountPaid);
       if (amountPaid.lessThan(0) || amountPaid.greaterThan(totalAmount)) {
@@ -170,15 +176,20 @@ export async function POST(request: Request) {
           ? "PARTIAL"
           : "UNPAID";
 
-      const method = body.method === "OTHER" ? "OTHER" : "CASH";
+      const method: PaymentMethod = body.method === "OTHER" ? "OTHER" : "CASH";
 
       let cashReceived: Prisma.Decimal | undefined;
-      if (method === "CASH" && body.cashReceived !== undefined && body.cashReceived !== null) {
+      if (!paymentsData && method === "CASH" && body.cashReceived !== undefined && body.cashReceived !== null) {
         cashReceived = new Prisma.Decimal(body.cashReceived);
         if (cashReceived.lessThan(amountPaid)) {
           throw new ApiError(400, "Le montant reçu ne peut pas être inférieur au montant payé");
         }
       }
+      const paymentsToCreate = paymentsData
+        ? paymentsData.map((p) => ({ ...p, createdById: user.sub }))
+        : amountPaid.greaterThan(0)
+          ? [{ amount: amountPaid, method, cashReceived, createdById: user.sub }]
+          : [];
 
       const createdSale = await tx.sale.create({
         data: {
@@ -192,9 +203,7 @@ export async function POST(request: Request) {
           amountPaid,
           paymentStatus,
           items: { create: saleItemsData },
-          payments: amountPaid.greaterThan(0)
-            ? { create: [{ amount: amountPaid, method, cashReceived, createdById: user.sub }] }
-            : undefined,
+          payments: paymentsToCreate.length > 0 ? { create: paymentsToCreate } : undefined,
         },
         include: saleDetailInclude,
       });

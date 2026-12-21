@@ -16,6 +16,7 @@ export const guideTasks: GuideTask[] = [
       "Si le client a des animaux enregistrés sur sa fiche, choisissez l'« Animal concerné » (facultatif, choisi d'office s'il n'en a qu'un). L'animal apparaît dans l'historique, sur la facture et le ticket, et sur la fiche du client. Oublié ? Vous pouvez le changer ensuite dans le détail de la vente.",
       "Pour accorder une remise sur l'ensemble de la vente, cliquez sur « + Accorder une remise » sous le total : saisissez un montant en Ar ou un pourcentage, et un motif si besoin. Le total et le montant à payer sont recalculés ; la remise apparaît sur la facture, le ticket, dans le détail de la vente et dans l'export. En cas de retour de produits, la remise est répartie au prorata : le client n'est remboursé que de ce qu'il a réellement payé.",
       "Choisissez comment le client paie : Payé intégralement, Paiement partiel (le reste reste dû), ou à crédit s'il n'a pas de quoi payer maintenant.",
+      "Si le client paie une partie par Mvola ou carte et le reste en espèces, choisissez « Mixte » : saisissez la part « Autre », la part en espèces est calculée (et le rendu si vous indiquez le montant reçu). Chaque part est comptée dans son mode à la clôture de caisse et apparaît sur la facture et le ticket.",
       "En paiement intégral en espèces, indiquez le montant reçu si le client vous donne plus que le total : le rendu à remettre s'affiche automatiquement.",
       "Cliquez sur « Valider la vente ». Vous êtes redirigé vers l'historique où vous pouvez imprimer la facture ou le ticket de caisse.",
     ],

@@ -88,7 +88,9 @@ export function SalesPage() {
 
   const [paymentMode, setPaymentMode] = useState<"full" | "partial" | "unpaid">("full");
   const [partialAmount, setPartialAmount] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState<"CASH" | "OTHER">("CASH");
+  // MIXED : une part en espèces et une part par un autre moyen (Mvola, carte…).
+  const [paymentMethod, setPaymentMethod] = useState<"CASH" | "OTHER" | "MIXED">("CASH");
+  const [otherPart, setOtherPart] = useState("");
   const [cashReceived, setCashReceived] = useState("");
   const [discountOpen, setDiscountOpen] = useState(false);
   const [discountValue, setDiscountValue] = useState("");
@@ -188,8 +190,12 @@ export function SalesPage() {
   const amountPaid =
     paymentMode === "full" ? total : paymentMode === "unpaid" ? 0 : Number(partialAmount) || 0;
   const remaining = total - amountPaid;
+  const mixed = paymentMode !== "unpaid" && paymentMethod === "MIXED";
+  const otherAmount = mixed ? Number(otherPart) || 0 : 0;
+  // Part à encaisser en espèces : tout le montant payé, ou ce qui reste après la part « Autre ».
+  const cashPart = paymentMethod === "CASH" ? amountPaid : mixed ? amountPaid - otherAmount : 0;
   const change =
-    paymentMode === "full" && paymentMethod === "CASH" && cashReceived ? Math.max(0, Number(cashReceived) - total) : 0;
+    paymentMode === "full" && paymentMethod !== "OTHER" && cashReceived ? Math.max(0, Number(cashReceived) - cashPart) : 0;
 
   async function handleSubmit() {
     if (!clientId || !locationId || cart.length === 0) return;
@@ -201,8 +207,12 @@ export function SalesPage() {
       setError("Le montant payé partiel doit être compris entre 0 et le total (exclus)");
       return;
     }
-    if (paymentMode === "full" && paymentMethod === "CASH" && cashReceived && Number(cashReceived) < total) {
-      setError("Le montant reçu ne peut pas être inférieur au total");
+    if (mixed && (otherAmount <= 0 || otherAmount >= amountPaid)) {
+      setError("En paiement mixte, la part « Autre » doit être comprise entre 0 et le montant payé (exclus)");
+      return;
+    }
+    if (paymentMode === "full" && paymentMethod !== "OTHER" && cashReceived && Number(cashReceived) < cashPart) {
+      setError(mixed ? "Le montant reçu ne peut pas être inférieur à la part en espèces" : "Le montant reçu ne peut pas être inférieur au total");
       return;
     }
     if (
@@ -224,10 +234,23 @@ export function SalesPage() {
         locationId,
         discountAmount: discount > 0 ? discount : undefined,
         discountReason: discount > 0 && discountReason.trim() ? discountReason.trim() : undefined,
-        amountPaid,
-        method: paymentMode !== "unpaid" ? paymentMethod : undefined,
-        cashReceived:
-          paymentMode === "full" && paymentMethod === "CASH" && cashReceived ? Number(cashReceived) : undefined,
+        ...(mixed
+          ? {
+              payments: [
+                {
+                  method: "CASH",
+                  amount: cashPart,
+                  cashReceived: paymentMode === "full" && cashReceived ? Number(cashReceived) : undefined,
+                },
+                { method: "OTHER", amount: otherAmount },
+              ],
+            }
+          : {
+              amountPaid,
+              method: paymentMode !== "unpaid" ? paymentMethod : undefined,
+              cashReceived:
+                paymentMode === "full" && paymentMethod === "CASH" && cashReceived ? Number(cashReceived) : undefined,
+            }),
         items: cart.map((l) => {
           const option = options.find((o) => o.key === l.key)!;
           return { productId: option.productId, sellUnitId: option.sellUnitId, quantity: l.quantity };
@@ -242,6 +265,7 @@ export function SalesPage() {
       setPaymentMode("full");
       setPartialAmount("");
       setPaymentMethod("CASH");
+      setOtherPart("");
       setCashReceived("");
       navigate(`/historique-ventes?sale=${sale.id}`);
     } catch (e) {
@@ -618,19 +642,45 @@ export function SalesPage() {
                   />
                   Autre (Mvola, carte…)
                 </label>
+                <label className="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    name="paymentMethod"
+                    checked={paymentMethod === "MIXED"}
+                    onChange={() => setPaymentMethod("MIXED")}
+                  />
+                  Mixte
+                </label>
+              </div>
+            )}
+            {mixed && (
+              <div className="space-y-1">
+                <AmountInput
+                  label={
+                    <span className="inline-flex items-center gap-1.5">
+                      Part payée par Autre (Mvola, carte…)
+                      <HelpTooltip text="Le client paie une partie par Mvola, carte… et le reste en espèces. Saisissez la part « Autre » : la part en espèces est calculée." />
+                    </span>
+                  }
+                  value={otherPart}
+                  onChange={(e) => setOtherPart(e.target.value)}
+                />
+                <p className="text-sm text-slate-600 dark:text-slate-400">
+                  Part en espèces : <span className="font-medium text-slate-900 dark:text-slate-100">{formatAmount(Math.max(0, cashPart))} Ar</span>
+                </p>
               </div>
             )}
             {paymentMode === "full" && (
               <>
-                {paymentMethod === "CASH" && (
+                {paymentMethod !== "OTHER" && (
                   <AmountInput
                     label={
                       <span className="inline-flex items-center gap-1.5">
                         Montant reçu (espèces)
-                        <HelpTooltip text="Ce que le client vous donne en billets/pièces. S'il donne plus que le total, l'application calcule automatiquement le rendu à lui remettre." />
+                        <HelpTooltip text="Ce que le client vous donne en billets/pièces. S'il donne plus que la part en espèces, l'application calcule automatiquement le rendu à lui remettre." />
                       </span>
                     }
-                    placeholder={String(total)}
+                    placeholder={String(Math.max(0, cashPart))}
                     value={cashReceived}
                     onChange={(e) => setCashReceived(e.target.value)}
                   />
