@@ -383,6 +383,11 @@ export const guides: Guide[] = [
       { target: "search", title: "Rechercher", text: "Par client, emplacement ou vendeur." },
       { target: "sales-dates", title: "Filtrer par date", text: "Limitez la liste à une période (du… au…)." },
       {
+        target: "sales-filters",
+        title: "Filtrer par statut, emplacement ou vendeur",
+        text: "« Avec reste dû » regroupe les ventes partielles et impayées : pratique pour relancer les clients. Les filtres se combinent ; « Réinitialiser les filtres » les efface tous.",
+      },
+      {
         target: "table",
         title: "Les ventes",
         text: "Un badge signale les ventes partiellement payées ou impayées. Cliquez sur une vente pour l'ouvrir : enregistrer un paiement, ajouter des produits, imprimer la facture ou le ticket, ou l'annuler (Admin et Modérateur).",

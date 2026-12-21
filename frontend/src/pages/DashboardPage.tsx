@@ -333,10 +333,10 @@ export function DashboardPage() {
           <div className="mb-3 flex items-center justify-between">
             <h2 className="font-semibold text-slate-900 dark:text-slate-100">Créances clients</h2>
             <Link
-              to="/historique-ventes"
+              to="/historique-ventes?statut=DUE"
               className="text-sm text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
             >
-              Historique des ventes →
+              Voir toutes →
             </Link>
           </div>
           {receivables.salesCount === 0 ? (
