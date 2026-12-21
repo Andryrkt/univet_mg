@@ -9,6 +9,7 @@ import { TopProducts } from "../components/dashboard/TopProducts";
 import { ExpensesMonthCard } from "../components/dashboard/ExpensesMonthCard";
 import { BudgetAlert } from "../components/dashboard/BudgetAlert";
 import { RecurringDueAlert } from "../components/dashboard/RecurringDueAlert";
+import { PromotionsCard } from "../components/dashboard/PromotionsCard";
 
 function StatCard({
   label,
@@ -290,6 +291,8 @@ export function DashboardPage() {
         </div>
         <TopProducts locationId={locationId} />
       </div>
+
+      <PromotionsCard locationId={locationId} />
 
       <BudgetAlert />
 
