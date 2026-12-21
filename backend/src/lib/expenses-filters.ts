@@ -31,6 +31,8 @@ export function buildExpensesWhere(searchParams: URLSearchParams): Prisma.Expens
             { location: { name: { contains: search, mode: "insensitive" } } },
             { note: { contains: search, mode: "insensitive" } },
             { receiptNumber: { contains: search, mode: "insensitive" } },
+            { payeeName: { contains: search, mode: "insensitive" } },
+            { supplier: { name: { contains: search, mode: "insensitive" } } },
             { createdBy: { name: { contains: search, mode: "insensitive" } } },
           ],
         }

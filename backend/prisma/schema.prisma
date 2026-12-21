@@ -192,6 +192,7 @@ model Supplier {
   address       String?
   createdAt     DateTime        @default(now())
   purchaseOrders PurchaseOrder[]
+  expenses      Expense[]
 }
 
 model Product {
@@ -402,6 +403,12 @@ model Expense {
   // tiroir de cette session). Vide pour « Autre » et pour les anciennes dépenses.
   cashSessionId String?
   cashSession   CashSession? @relation(fields: [cashSessionId], references: [id], onDelete: SetNull)
+
+  // Bénéficiaire : un fournisseur enregistré, ou un nom libre (propriétaire
+  // des locaux, JIRAMA, prestataire…). L'un ou l'autre, jamais les deux.
+  supplierId    String?
+  supplier      Supplier? @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  payeeName     String?
 
   // Justificatif : numéro de pièce (facture, reçu…) et fichier joint (photo
   // ou PDF), stocké hors base (lib/file-storage.ts) sous receiptKey.

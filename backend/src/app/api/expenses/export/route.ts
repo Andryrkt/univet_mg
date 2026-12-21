@@ -38,6 +38,7 @@ export async function GET(request: Request) {
       orderBy: { date: "desc" },
       include: {
         category: { select: { name: true } },
+        supplier: { select: { name: true } },
         location: { select: { name: true } },
         createdBy: { select: { name: true } },
         cancelledBy: { select: { name: true } },
@@ -47,6 +48,7 @@ export async function GET(request: Request) {
     const header = [
       "Date",
       "Catégorie",
+      "Bénéficiaire",
       "Emplacement",
       "Mode de paiement",
       "Montant (Ar)",
@@ -65,6 +67,7 @@ export async function GET(request: Request) {
         [
           text(localDateTime(e.date, tzOffset)),
           text(e.category.name),
+          text(e.supplier?.name ?? e.payeeName),
           text(e.location.name),
           text(METHOD_LABELS[e.method]),
           amount(e.amount),

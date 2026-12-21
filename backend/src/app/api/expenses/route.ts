@@ -18,6 +18,7 @@ export async function GET(request: Request) {
       location: true,
       createdBy: { select: { id: true, name: true } },
       cancelledBy: { select: { id: true, name: true } },
+      supplier: { select: { id: true, name: true } },
     };
 
     if (pagination) {
@@ -73,7 +74,25 @@ export async function POST(request: Request) {
     const include = {
       category: true,
       location: true,
+      supplier: { select: { id: true, name: true } },
       createdBy: { select: { id: true, name: true } },
+    };
+
+    // Bénéficiaire : un fournisseur enregistré, sinon un nom libre.
+    const supplierId = typeof body.supplierId === "string" && body.supplierId ? body.supplierId : null;
+    if (supplierId && !(await prisma.supplier.findUnique({ where: { id: supplierId }, select: { id: true } }))) {
+      throw new ApiError(400, "Fournisseur introuvable");
+    }
+    const payeeName = supplierId
+      ? null
+      : typeof body.payeeName === "string"
+        ? body.payeeName.trim().replace(/\s+/g, " ").slice(0, 120) || null
+        : null;
+    const details = {
+      note: body.note || null,
+      receiptNumber: typeof body.receiptNumber === "string" ? body.receiptNumber.trim().slice(0, 100) || null : null,
+      supplierId,
+      payeeName,
     };
 
     // « Autre » (virement, Mvola…) : simple enregistrement comptable.
@@ -85,8 +104,7 @@ export async function POST(request: Request) {
           categoryId: body.categoryId,
           locationId: body.locationId,
           method,
-          note: body.note || null,
-          receiptNumber: typeof body.receiptNumber === "string" ? body.receiptNumber.trim().slice(0, 100) || null : null,
+          ...details,
           createdById: user.sub,
         },
         include,
@@ -120,8 +138,7 @@ export async function POST(request: Request) {
           locationId: body.locationId,
           method,
           cashSessionId: session.id,
-          note: body.note || null,
-          receiptNumber: typeof body.receiptNumber === "string" ? body.receiptNumber.trim().slice(0, 100) || null : null,
+          ...details,
           createdById: user.sub,
         },
         include,
