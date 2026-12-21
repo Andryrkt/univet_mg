@@ -148,6 +148,7 @@ export function ProductDetailPage() {
             </span>{" "}
             {p.category.name} · unité de stock : {p.unit.name}
             {p.sku ? ` · référence ${p.sku}` : ""}
+            {p.barcode ? ` · code-barres ${p.barcode}` : ""}
             {p.expiryRequired ? " · date de péremption obligatoire" : ""}
           </p>
         </div>
@@ -263,6 +264,7 @@ export function ProductDetailPage() {
               <li key={su.id} className="flex justify-between gap-3 py-1.5">
                 <span>
                   {su.unit.name} = {su.conversionFactor} {unitName}
+                  {su.barcode && <span className="block text-xs text-slate-400 dark:text-slate-500">code-barres {su.barcode}</span>}
                 </span>
                 <span className="text-right">
                   {formatAmount(su.sellingPrice)} Ar

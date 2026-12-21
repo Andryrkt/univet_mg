@@ -45,6 +45,7 @@ const filterSelectClass =
 type FormState = {
   name: string;
   sku: string;
+  barcode: string;
   categoryId: string;
   unitId: string;
   purchasePrice: string;
@@ -56,6 +57,7 @@ type FormState = {
 const emptyForm: FormState = {
   name: "",
   sku: "",
+  barcode: "",
   categoryId: "",
   unitId: "",
   purchasePrice: "",
@@ -110,7 +112,7 @@ export function ProductsPage() {
   const [adjustIsFirstStock, setAdjustIsFirstStock] = useState(false);
 
   const [sellUnitsTargetId, setSellUnitsTargetId] = useState<string | null>(null);
-  const [newSellUnit, setNewSellUnit] = useState({ unitId: "", conversionFactor: "", sellingPrice: "" });
+  const [newSellUnit, setNewSellUnit] = useState({ unitId: "", conversionFactor: "", sellingPrice: "", barcode: "" });
   const [sellUnitSaving, setSellUnitSaving] = useState(false);
 
   async function load() {
@@ -153,6 +155,7 @@ export function ProductsPage() {
     setForm({
       name: product.name,
       sku: product.sku ?? "",
+      barcode: product.barcode ?? "",
       categoryId: product.categoryId,
       unitId: product.unitId,
       purchasePrice: String(product.purchasePrice ?? ""),
@@ -194,6 +197,7 @@ export function ProductsPage() {
     const payload = {
       name: form.name,
       sku: form.sku || null,
+      barcode: form.barcode.replace(/\s+/g, "") || null,
       categoryId: form.categoryId,
       unitId: form.unitId,
       purchasePrice: Number(form.purchasePrice),
@@ -374,7 +378,7 @@ export function ProductsPage() {
 
   function openSellUnits(product: Product) {
     setSellUnitsTargetId(product.id);
-    setNewSellUnit({ unitId: "", conversionFactor: "", sellingPrice: "" });
+    setNewSellUnit({ unitId: "", conversionFactor: "", sellingPrice: "", barcode: "" });
     setError(null);
   }
 
@@ -388,13 +392,28 @@ export function ProductsPage() {
         unitId: newSellUnit.unitId,
         conversionFactor: Number(newSellUnit.conversionFactor),
         sellingPrice: Number(newSellUnit.sellingPrice),
+        barcode: newSellUnit.barcode.replace(/\s+/g, "") || null,
       });
-      setNewSellUnit({ unitId: "", conversionFactor: "", sellingPrice: "" });
+      setNewSellUnit({ unitId: "", conversionFactor: "", sellingPrice: "", barcode: "" });
       await load();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Erreur d'enregistrement");
     } finally {
       setSellUnitSaving(false);
+    }
+  }
+
+  // Code-barres d'une unité de vente existante (vide = retiré).
+  async function handleSellUnitBarcode(sellUnitId: string, current: string | null) {
+    if (!sellUnitsTargetId) return;
+    const value = prompt("Code-barres de cette unité (scannez ou tapez ; vide pour le retirer) :", current ?? "");
+    if (value === null) return;
+    setError(null);
+    try {
+      await api.patch(`/products/${sellUnitsTargetId}/sell-units/${sellUnitId}`, { barcode: value.replace(/\s+/g, "") || null });
+      await load();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Erreur d'enregistrement");
     }
   }
 
@@ -855,6 +874,22 @@ export function ProductsPage() {
             value={form.sku}
             onChange={(e) => setForm({ ...form, sku: e.target.value })}
           />
+          <Input
+            label={
+              <span className="inline-flex items-center gap-1.5">
+                Code-barres
+                <HelpTooltip text="Code imprimé sur l'emballage de l'unité de stock (EAN…). Cliquez dans le champ puis scannez avec la douchette, ou tapez-le. Au point de vente, scanner ce code ajoute le produit au panier. Une boîte peut avoir son propre code : réglez-le dans « Unités de vente »." />
+              </span>
+            }
+            value={form.barcode}
+            inputMode="numeric"
+            placeholder="Scannez ou tapez le code"
+            onKeyDown={(e) => {
+              // La douchette termine par Entrée : ne pas envoyer le formulaire.
+              if (e.key === "Enter") e.preventDefault();
+            }}
+            onChange={(e) => setForm({ ...form, barcode: e.target.value })}
+          />
           <Select
             label={
               <span className="inline-flex items-center gap-1.5">
@@ -1209,9 +1244,18 @@ export function ProductsPage() {
                         </span>
                       )}
                     </span>
-                    <button onClick={() => handleDeleteSellUnit(su.id)} className="text-sm text-red-500 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300">
-                      Supprimer
-                    </button>
+                    <span className="flex shrink-0 items-center">
+                      <button
+                        type="button"
+                        onClick={() => handleSellUnitBarcode(su.id, su.barcode)}
+                        className="mr-3 text-sm text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+                      >
+                        {su.barcode ? `Code ${su.barcode}` : "Code-barres"}
+                      </button>
+                      <button onClick={() => handleDeleteSellUnit(su.id)} className="text-sm text-red-500 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300">
+                        Supprimer
+                      </button>
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -1265,6 +1309,16 @@ export function ProductsPage() {
                 required
                 value={newSellUnit.sellingPrice}
                 onChange={(e) => setNewSellUnit({ ...newSellUnit, sellingPrice: e.target.value })}
+              />
+              <Input
+                label="Code-barres de cette unité (facultatif)"
+                value={newSellUnit.barcode}
+                inputMode="numeric"
+                placeholder="Scannez ou tapez le code de la boîte…"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") e.preventDefault();
+                }}
+                onChange={(e) => setNewSellUnit({ ...newSellUnit, barcode: e.target.value })}
               />
               {sellUnitsTarget.purchasePrice !== undefined && newSellUnit.conversionFactor !== "" && newSellUnit.sellingPrice !== "" && (
                 <p className="-mt-1 text-sm text-slate-500 dark:text-slate-400">

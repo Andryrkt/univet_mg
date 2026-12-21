@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireRole, requireUser, handleApiError, ApiError } from "@/lib/api-helpers";
+import { parseBarcode, assertBarcodeFree } from "@/lib/barcode";
 import { DAY_MS, parseTzOffset, startOfLocalDay } from "@/lib/local-day";
 import { loadActivePromotionItems, promotionDayKey } from "@/lib/sale-pricing";
 
@@ -127,12 +128,15 @@ export async function PATCH(request: Request, { params }: { params: { id: string
   try {
     await requireRole(request, ["ADMIN", "MODERATOR"]);
     const body = await request.json();
+    const barcode = parseBarcode(body.barcode);
+    if (barcode) await assertBarcodeFree(prisma, barcode, { productId: params.id });
 
     const product = await prisma.product.update({
       where: { id: params.id },
       data: {
         name: body.name,
         sku: body.sku ?? null,
+        barcode,
         categoryId: body.categoryId,
         unitId: body.unitId,
         purchasePrice: body.purchasePrice,

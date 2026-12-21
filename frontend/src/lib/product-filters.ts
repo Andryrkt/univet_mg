@@ -2,6 +2,7 @@ import type { Location, Product } from "./types";
 import { expiredQuantity, expiryDay, isExpired, todayIso } from "./expiry";
 import { normalizeText } from "./search";
 import { computeMargin } from "./margin";
+import { productBarcodes } from "./barcode";
 
 // Filtres et tri de la page Produits (liste chargée en entier, côté navigateur).
 
@@ -118,7 +119,9 @@ export function filterProducts(products: Product[], f: ProductFilters, expiryAle
     if (f.categoryIds && !f.categoryIds.has(p.categoryId)) return false;
     if (
       q &&
-      ![p.name, p.sku ?? "", p.category.name, p.category.code, p.unit.name].some((v) => normalizeText(v).includes(q))
+      ![p.name, p.sku ?? "", p.category.name, p.category.code, p.unit.name, ...productBarcodes(p)].some((v) =>
+        normalizeText(v).includes(q)
+      )
     ) {
       return false;
     }

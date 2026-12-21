@@ -171,7 +171,7 @@ export const guides: Guide[] = [
       {
         target: "product-filters",
         title: "Rechercher et filtrer",
-        text: "Cherchez par nom, référence, catégorie ou unité, puis affinez : catégorie (sous-catégories comprises), emplacement (la colonne Stock montre alors le stock de cet emplacement), état du stock (rupture, stock bas, lots périmés, péremption proche, normal) produits actifs ou désactivés, et « En promotion » (promotions du jour). « Réinitialiser les filtres » efface tout.",
+        text: "Cherchez par nom, référence, code-barres (scannez directement dans le champ), catégorie ou unité, puis affinez : catégorie (sous-catégories comprises), emplacement (la colonne Stock montre alors le stock de cet emplacement), état du stock (rupture, stock bas, lots périmés, péremption proche, normal) produits actifs ou désactivés, et « En promotion » (promotions du jour). « Réinitialiser les filtres » efface tout.",
       },
       {
         target: "table",
@@ -510,6 +510,11 @@ export const guides: Guide[] = [
         target: "sale-location",
         title: "1. L'emplacement",
         text: "D'où part la marchandise. Le stock affiché dépend de ce choix ; changer d'emplacement vide le panier. La caisse de cet emplacement doit être ouverte : sinon, un bandeau propose de l'ouvrir.",
+      },
+      {
+        target: "sale-scan",
+        title: "Scanner un code-barres",
+        text: "Avec une douchette : cliquez dans ce champ et scannez l'emballage, le produit s'ajoute au panier (une unité de plus à chaque scan). Le code d'une boîte ajoute la boîte. Les codes se renseignent dans la fiche produit et dans « Unités de vente ».",
       },
       {
         target: "sale-product",

@@ -31,6 +31,7 @@ export async function GET(request: Request) {
 
     const header = [
       "Référence",
+      "Code-barres",
       "Nom",
       "Code catégorie",
       "Catégorie",
@@ -51,6 +52,7 @@ export async function GET(request: Request) {
       lines.push(
         [
           csvText(p.sku),
+          csvText(p.barcode),
           csvText(p.name),
           csvText(p.category.code),
           csvText(p.category.name),

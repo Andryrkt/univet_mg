@@ -68,6 +68,7 @@ export type ProductSellUnit = {
   unit: Unit;
   conversionFactor: number;
   sellingPrice: string;
+  barcode: string | null;
 };
 
 export type Location = {
@@ -100,6 +101,7 @@ export type Product = {
   id: string;
   name: string;
   sku: string | null;
+  barcode: string | null;
   categoryId: string;
   category: Category;
   unitId: string;

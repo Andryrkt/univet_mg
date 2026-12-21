@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { parseBarcode, assertBarcodeFree } from "@/lib/barcode";
 import { requireUser, requireRole, handleApiError } from "@/lib/api-helpers";
 
 export async function GET(request: Request) {
@@ -35,10 +36,14 @@ export async function POST(request: Request) {
       );
     }
 
+    const barcode = parseBarcode(body.barcode) ?? null;
+    if (barcode) await assertBarcodeFree(prisma, barcode, {});
+
     const product = await prisma.product.create({
       data: {
         name: body.name,
         sku: body.sku ?? null,
+        barcode,
         categoryId: body.categoryId,
         unitId: body.unitId,
         purchasePrice: body.purchasePrice,
