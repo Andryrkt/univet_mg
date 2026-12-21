@@ -109,6 +109,11 @@ export const guides: Guide[] = [
         text: "Chiffre d'affaires par jour sur les 7 ou 30 derniers jours (ventes annulées non comptées), avec l'évolution par rapport à la période précédente. Survolez une colonne pour le détail du jour ; « Tableau » affiche les chiffres jour par jour.",
       },
       {
+        target: "dashboard-top-products",
+        title: "Produits les plus vendus",
+        text: "Les 5 produits qui ont rapporté le plus sur les 7 ou 30 derniers jours : montant, quantité vendue (en unité de stock, ventes à la boîte converties), nombre de ventes et part du chiffre d'affaires.",
+      },
+      {
         target: "dashboard-cash",
         title: "État des caisses",
         text: "Pour chaque emplacement : caisse ouverte ou fermée. Si elle est ouverte, les espèces qui doivent s'y trouver en ce moment (fond + espèces encaissées − dépenses en espèces). Si elle est fermée, aucune vente n'est possible : ouvrez-la depuis « Caisse ».",

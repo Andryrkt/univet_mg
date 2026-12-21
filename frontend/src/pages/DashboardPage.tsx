@@ -4,6 +4,7 @@ import { api, ApiError } from "../lib/api";
 import { formatAmount } from "../lib/format";
 import { formatExpiryDate } from "../lib/expiry";
 import { SalesTrendChart } from "../components/dashboard/SalesTrendChart";
+import { TopProducts } from "../components/dashboard/TopProducts";
 
 function StatCard({
   label,
@@ -146,7 +147,12 @@ export function DashboardPage() {
         <StatCard label="Produits actifs" value={data.activeProductsCount} />
       </div>
 
-      <SalesTrendChart />
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div className="min-w-0 lg:col-span-2">
+          <SalesTrendChart />
+        </div>
+        <TopProducts />
+      </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div data-tour="dashboard-cash" className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
