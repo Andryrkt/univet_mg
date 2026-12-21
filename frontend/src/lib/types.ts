@@ -232,7 +232,10 @@ export type Sale = {
   seller: { id: string; name: string };
   locationId: string;
   location: Location;
+  // totalAmount = somme des lignes − remise.
   totalAmount: string;
+  discountAmount: string;
+  discountReason: string | null;
   amountPaid: string;
   paymentStatus: PaymentStatus;
   createdAt: string;

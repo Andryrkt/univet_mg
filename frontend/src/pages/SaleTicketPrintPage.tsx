@@ -91,6 +91,12 @@ export function SaleTicketPrintPage() {
 
         <div className="my-2 border-t border-dashed border-slate-400" />
 
+        {Number(sale.discountAmount) > 0 && (
+          <div className="flex justify-between">
+            <span>Remise</span>
+            <span>− {formatAmount(sale.discountAmount)} Ar</span>
+          </div>
+        )}
         <div className="flex justify-between text-sm font-bold">
           <span>TOTAL</span>
           <span>{formatAmount(sale.totalAmount)} Ar</span>
