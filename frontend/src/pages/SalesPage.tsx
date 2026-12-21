@@ -71,6 +71,7 @@ export function SalesPage() {
   const [locations, setLocations] = useState<Location[]>([]);
   const [locationId, setLocationId] = useState("");
   const [clientId, setClientId] = useState("");
+  const [animalId, setAnimalId] = useState("");
   const [cart, setCart] = useState<CartLine[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -206,6 +207,7 @@ export function SalesPage() {
     try {
       const sale = await api.post<{ id: string }>("/sales", {
         clientId,
+        animalId: animalId || undefined,
         locationId,
         amountPaid,
         method: paymentMode !== "unpaid" ? paymentMethod : undefined,
@@ -217,6 +219,7 @@ export function SalesPage() {
         }),
       });
       setCart([]);
+      setAnimalId("");
       setPaymentMode("full");
       setPartialAmount("");
       setPaymentMethod("CASH");
@@ -230,11 +233,15 @@ export function SalesPage() {
   }
 
   const walkIn = isWalkInClient(clientId);
+  const clientAnimals = clients.find((c) => c.id === clientId)?.animals ?? [];
 
   // Un reste dû doit être rattaché à un vrai client : passer au client de
   // passage remet le paiement sur « Payé intégralement ».
   function changeClient(newClientId: string) {
     setClientId(newClientId);
+    // Un seul animal : choisi d'office ; sinon à préciser (facultatif).
+    const animals = clients.find((c) => c.id === newClientId)?.animals ?? [];
+    setAnimalId(animals.length === 1 ? animals[0].id : "");
     if (isWalkInClient(newClientId)) setPaymentMode("full");
   }
 
@@ -256,6 +263,7 @@ export function SalesPage() {
       });
       setClients((prev) => walkInFirst([...prev, newClient]));
       setClientId(newClient.id);
+      setAnimalId("");
       setClientModalOpen(false);
     } catch (e) {
       setClientError(e instanceof ApiError ? e.message : "Erreur d'enregistrement");
@@ -407,6 +415,17 @@ export function SalesPage() {
               </option>
             ))}
           </Select>
+          {clientAnimals.length > 0 && (
+            <Select label="Animal concerné (facultatif)" value={animalId} onChange={(e) => setAnimalId(e.target.value)}>
+              <option value="">Aucun en particulier</option>
+              {clientAnimals.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name} — {a.species}
+                  {a.breed ? ` (${a.breed})` : ""}
+                </option>
+              ))}
+            </Select>
+          )}
           {balance &&
             (balance.total > 0 ? (
               <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">

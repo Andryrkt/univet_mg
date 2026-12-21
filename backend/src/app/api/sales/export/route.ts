@@ -52,6 +52,7 @@ export async function GET(request: Request) {
       orderBy: { createdAt: "desc" },
       include: {
         client: { select: { name: true, phone: true } },
+        animal: { select: { name: true, species: true } },
         seller: { select: { name: true } },
         location: { select: { name: true } },
         items: { include: { product: { select: { name: true } } } },
@@ -64,6 +65,7 @@ export async function GET(request: Request) {
       "Date",
       "Client",
       "Téléphone",
+      "Animal",
       "Emplacement",
       "Vendeur",
       "Statut",
@@ -93,6 +95,7 @@ export async function GET(request: Request) {
           text(localDateTime(sale.createdAt, tzOffset)),
           text(sale.client.name),
           text(sale.client.phone),
+          text(sale.animal ? `${sale.animal.name} (${sale.animal.species})` : ""),
           text(sale.location.name),
           text(sale.seller.name),
           text(sale.cancelledAt ? "Annulée" : STATUS_LABELS[sale.paymentStatus]),

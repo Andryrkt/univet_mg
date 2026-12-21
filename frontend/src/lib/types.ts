@@ -124,6 +124,8 @@ export type Animal = {
   notes: string | null;
 };
 
+export type SaleAnimal = { id: string; name: string; species: string };
+
 export type Client = {
   id: string;
   name: string;
@@ -240,6 +242,9 @@ export type Sale = {
   cancelledBy: { id: string; name: string } | null;
   cancelReason: string | null;
   returns?: SaleReturn[];
+  // Animal du client concerné par la vente (facultatif).
+  animalId?: string | null;
+  animal?: SaleAnimal | null;
 };
 
 export type ClinicSettings = {

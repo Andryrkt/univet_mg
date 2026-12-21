@@ -7,6 +7,7 @@ import { consumeBatchesFefo, getExpiredQuantity } from "@/lib/stock-batches";
 import { requireOpenCashSession } from "@/lib/open-cash-session";
 import { WALK_IN_CLIENT_ID } from "@/lib/walk-in-client";
 import { buildSalesWhere } from "@/lib/sales-filters";
+import { resolveSaleAnimal } from "@/lib/sale-animal";
 import { parsePagination, paginatedResponse } from "@/lib/pagination";
 
 export async function GET(request: Request) {
@@ -72,6 +73,7 @@ export async function POST(request: Request) {
 
     const sale = await prisma.$transaction(async (tx) => {
       await requireOpenCashSession(tx, body.locationId);
+      const animalId = await resolveSaleAnimal(tx, body.clientId, body.animalId);
 
       let totalAmount = new Prisma.Decimal(0);
       const saleItemsData: {
@@ -168,6 +170,7 @@ export async function POST(request: Request) {
           clientId: body.clientId,
           sellerId: user.sub,
           locationId: body.locationId,
+          animalId,
           totalAmount,
           amountPaid,
           paymentStatus,

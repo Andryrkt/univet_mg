@@ -13,6 +13,7 @@ export const guideTasks: GuideTask[] = [
       "Le client est « Client de passage » par défaut : pas besoin de créer une fiche pour un achat ponctuel. Une vente au client de passage doit être payée intégralement.",
       "Quand vous choisissez un client qui doit déjà de l'argent, le montant dû s'affiche en orange sous son nom. Avant une nouvelle vente à crédit ou partielle, l'application rappelle ce montant et demande confirmation. La fiche du client indique aussi son reste dû, vente par vente.",
       "Pour une vente à crédit ou partielle, ou pour suivre les achats d'un client, choisissez-le. S'il n'existe pas encore, cliquez sur « + Nouveau client » sans quitter la vente.",
+      "Si le client a des animaux enregistrés sur sa fiche, choisissez l'« Animal concerné » (facultatif, choisi d'office s'il n'en a qu'un). L'animal apparaît dans l'historique, sur la facture et le ticket, et sur la fiche du client. Oublié ? Vous pouvez le changer ensuite dans le détail de la vente.",
       "Choisissez comment le client paie : Payé intégralement, Paiement partiel (le reste reste dû), ou à crédit s'il n'a pas de quoi payer maintenant.",
       "En paiement intégral en espèces, indiquez le montant reçu si le client vous donne plus que le total : le rendu à remettre s'affiche automatiquement.",
       "Cliquez sur « Valider la vente ». Vous êtes redirigé vers l'historique où vous pouvez imprimer la facture ou le ticket de caisse.",

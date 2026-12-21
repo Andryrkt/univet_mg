@@ -69,6 +69,7 @@ export function SaleTicketPrintPage() {
         <p>Réf : {reference}</p>
         <p>{new Date(sale.createdAt).toLocaleString()}</p>
         <p>Client : {sale.client.name}</p>
+        {sale.animal && <p>Animal : {sale.animal.name}</p>}
         <p>Vendeur : {sale.seller.name}</p>
 
         <div className="my-2 border-t border-dashed border-slate-400" />
