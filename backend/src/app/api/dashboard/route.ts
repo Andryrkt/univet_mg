@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireUser, handleApiError } from "@/lib/api-helpers";
 import { startOfToday } from "@/lib/stock-batches";
+import { computeCashSessionTotals } from "@/lib/cash-session-totals";
 
 const SETTINGS_ID = "singleton";
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -74,6 +75,90 @@ export async function GET(request: Request) {
         GROUP BY si."productId"`,
     ]);
 
+    // État des caisses : pour chaque emplacement actif, la session ouverte (avec
+    // les espèces attendues à cet instant) ou la date de la dernière clôture.
+    const locations = await prisma.location.findMany({
+      where: { isActive: true },
+      select: {
+        id: true,
+        name: true,
+        cashSessions: {
+          orderBy: { openedAt: "desc" },
+          take: 1,
+          select: {
+            openedAt: true,
+            closedAt: true,
+            openingAmount: true,
+            difference: true,
+            openedBy: { select: { name: true } },
+          },
+        },
+      },
+      orderBy: { name: "asc" },
+    });
+    const cashRegisters = await Promise.all(
+      locations.map(async (l) => {
+        const last = l.cashSessions[0];
+        if (!last || last.closedAt) {
+          return {
+            locationId: l.id,
+            locationName: l.name,
+            open: false as const,
+            lastClosedAt: last?.closedAt?.toISOString() ?? null,
+            lastDifference: last ? toNumber(last.difference) : null,
+          };
+        }
+        const totals = await computeCashSessionTotals(prisma, { locationId: l.id, openedAt: last.openedAt });
+        const openingAmount = toNumber(last.openingAmount);
+        const cashCollected = toNumber(totals.cashPayments);
+        const cashExpenses = toNumber(totals.cashExpenses);
+        return {
+          locationId: l.id,
+          locationName: l.name,
+          open: true as const,
+          openedAt: last.openedAt.toISOString(),
+          openedBy: last.openedBy.name,
+          openingAmount,
+          cashCollected,
+          cashExpenses,
+          expectedCash: openingAmount + cashCollected - cashExpenses,
+          otherCollected: toNumber(totals.otherPayments),
+        };
+      })
+    );
+
+    // Créances clients : ventes non annulées pas entièrement payées.
+    const unpaidWhere = { cancelledAt: null, paymentStatus: { in: ["PARTIAL" as const, "UNPAID" as const] } };
+    const [unpaidTotals, unpaidClients, oldestUnpaid] = await Promise.all([
+      prisma.sale.aggregate({ where: unpaidWhere, _count: true, _sum: { totalAmount: true, amountPaid: true } }),
+      prisma.sale.groupBy({ by: ["clientId"], where: unpaidWhere }),
+      prisma.sale.findMany({
+        where: unpaidWhere,
+        orderBy: { createdAt: "asc" },
+        take: 5,
+        select: {
+          id: true,
+          createdAt: true,
+          totalAmount: true,
+          amountPaid: true,
+          client: { select: { name: true } },
+          location: { select: { name: true } },
+        },
+      }),
+    ]);
+    const receivables = {
+      total: toNumber(unpaidTotals._sum.totalAmount) - toNumber(unpaidTotals._sum.amountPaid),
+      salesCount: unpaidTotals._count,
+      clientsCount: unpaidClients.length,
+      oldest: oldestUnpaid.map((sale) => ({
+        saleId: sale.id,
+        createdAt: sale.createdAt.toISOString(),
+        clientName: sale.client.name,
+        locationName: sale.location.name,
+        remaining: toNumber(sale.totalAmount) - toNumber(sale.amountPaid),
+      })),
+    };
+
     const cash = toNumber(payments.find((p) => p.method === "CASH")?._sum.amount);
     const other = toNumber(payments.find((p) => p.method === "OTHER")?._sum.amount);
 
@@ -133,6 +218,8 @@ export async function GET(request: Request) {
         expenses: toNumber(expensesToday._sum.amount),
       },
       activeProductsCount: products.length,
+      cashRegisters,
+      receivables,
       lowStock,
       expiring,
       slowMoving,

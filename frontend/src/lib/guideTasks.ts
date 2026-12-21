@@ -42,6 +42,7 @@ export const guideTasks: GuideTask[] = [
       "Si vous retirez du stock, la quantité est prise par défaut dans le lot qui périme le plus tôt. Le champ « Lot à retirer » permet de choisir un lot précis.",
       "Le seuil d'alerte stock (dans la fiche produit) déclenche une alerte sur le tableau de bord quand le stock vendable (lots périmés non comptés) passe en dessous. Un produit jamais entré en stock est aussi signalé.",
       "Sur le tableau de bord, « Chiffre d'affaires du jour » compte toutes les ventes non annulées, même à crédit. « Encaissé aujourd'hui » compte l'argent réellement reçu, en espèces et par d'autres moyens. Si de l'argent a été reçu sur une vente annulée ensuite, il est signalé « à rembourser ».",
+      "Le tableau de bord montre aussi l'état des caisses (ouverte ou fermée, espèces attendues) et les créances clients (total restant dû, ventes impayées les plus anciennes, cliquables).",
     ],
   },
   {
