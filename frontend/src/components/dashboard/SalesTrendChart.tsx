@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api, ApiError } from "../../lib/api";
 import { formatAmount } from "../../lib/format";
+import { barPath, compactAmount, niceMax } from "../../lib/chart";
 
 type TrendPoint = { date: string; revenue: number; salesCount: number };
 type TrendData = {
@@ -14,32 +15,11 @@ const PERIODS = [7, 30] as const;
 const HEIGHT = 220;
 const MARGIN = { top: 24, right: 8, bottom: 28, left: 56 };
 const BAR_MAX = 24;
-const RADIUS = 4;
 
 // « AAAA-MM-JJ » → Date locale à midi (évite tout décalage de fuseau à l'affichage).
 function toDate(day: string): Date {
   const [y, m, d] = day.split("-").map(Number);
   return new Date(y, m - 1, d, 12);
-}
-
-// Graduation « ronde » : 1, 2 ou 5 × 10^n, au-dessus du maximum.
-function niceMax(value: number): number {
-  if (value <= 0) return 1000;
-  const magnitude = 10 ** Math.floor(Math.log10(value));
-  const step = [1, 2, 2.5, 5, 10].find((s) => s * magnitude >= value) ?? 10;
-  return step * magnitude;
-}
-
-function compactAmount(value: number): string {
-  if (value >= 1_000_000) return `${(value / 1_000_000).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} M`;
-  if (value >= 1_000) return `${(value / 1_000).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} k`;
-  return value.toLocaleString("fr-FR");
-}
-
-// Colonne arrondie en haut (4px), carrée sur la ligne de base.
-function barPath(x: number, y: number, width: number, height: number): string {
-  const r = Math.min(RADIUS, width / 2, height);
-  return `M${x},${y + height}V${y + r}Q${x},${y} ${x + r},${y}H${x + width - r}Q${x + width},${y} ${x + width},${y + r}V${y + height}Z`;
 }
 
 export function SalesTrendChart({ locationId }: { locationId: string }) {

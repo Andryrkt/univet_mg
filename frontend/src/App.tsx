@@ -30,6 +30,7 @@ import { LocationsPage } from "./pages/LocationsPage";
 import { StockTransfersPage } from "./pages/StockTransfersPage";
 import { CashSessionPage } from "./pages/CashSessionPage";
 import { ExpensesPage } from "./pages/ExpensesPage";
+import { ExpenseReportPage } from "./pages/ExpenseReportPage";
 import { ExpenseCategoriesPage } from "./pages/ExpenseCategoriesPage";
 import { GuidePage } from "./pages/GuidePage";
 
@@ -133,6 +134,7 @@ function App() {
           }
         />
         <Route path="/depenses" element={<ExpensesPage />} />
+        <Route path="/depenses/rapport" element={<ExpenseReportPage />} />
         <Route
           path="/categories-depenses"
           element={
