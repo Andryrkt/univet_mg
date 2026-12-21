@@ -19,6 +19,7 @@ import {
 } from "../lib/product-filters";
 import { generateCategoryCode } from "../lib/categoryCode";
 import { formatAmount } from "../lib/format";
+import { computeMargin, formatPercent, sellUnitMargin, type Margin } from "../lib/margin";
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 import { AmountInput } from "../components/ui/AmountInput";
@@ -32,6 +33,23 @@ import { useClientPagination } from "../hooks/useClientPagination";
 import { TableContainer } from "../components/ui/TableContainer";
 import { Pagination } from "../components/ui/Pagination";
 import { expiredQuantity, formatExpiryDate, isExpired } from "../lib/expiry";
+
+// Marge en Ar et en % ; rouge si nulle ou négative, ambre si le prix d'achat manque.
+function MarginValue({ margin }: { margin: Margin | null }) {
+  if (!margin) {
+    return (
+      <span className="text-amber-600 dark:text-amber-400" title="Prix d'achat non renseigné : marge inconnue">
+        Prix d'achat ?
+      </span>
+    );
+  }
+  const bad = margin.amount <= 0;
+  return (
+    <span className={bad ? "font-medium text-red-600 dark:text-red-400" : "text-slate-700 dark:text-slate-300"} title={bad ? "Vendu à perte ou sans marge" : undefined}>
+      {formatAmount(margin.amount)} <span className="text-xs text-slate-400 dark:text-slate-500">({formatPercent(margin.percent)})</span>
+    </span>
+  );
+}
 
 function LocationStockTable({
   rows,
@@ -591,6 +609,13 @@ export function ProductsPage() {
               <th className="px-4 py-2 text-left font-medium text-slate-600 dark:text-slate-400">Unité</th>
               {canWrite && sortHeader("purchasePrice", "Prix achat", "right")}
               {sortHeader("sellingPrice", "Prix vente", "right")}
+              {canWrite &&
+                sortHeader(
+                  "margin",
+                  "Marge",
+                  "right",
+                  "Prix de vente − prix d'achat, pour l'unité de stock. Le pourcentage est la part du prix de vente qui reste après le coût d'achat. « Prix d'achat ? » : prix d'achat non renseigné (0)."
+                )}
               {sortHeader(
                 "stock",
                 locationName ? `Stock vendable — ${locationName}` : "Stock vendable",
@@ -610,7 +635,7 @@ export function ProductsPage() {
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {filteredProducts.length === 0 && (
               <tr>
-                <td colSpan={canWrite ? 7 : 5} className="px-4 py-6 text-center text-slate-400 dark:text-slate-500">
+                <td colSpan={canWrite ? 8 : 5} className="px-4 py-6 text-center text-slate-400 dark:text-slate-500">
                   {hasFilters
                     ? "Aucun résultat"
                     : canWrite
@@ -654,6 +679,11 @@ export function ProductsPage() {
                   <td className="px-4 py-2 text-right text-slate-700 dark:text-slate-300">{formatAmount(p.purchasePrice ?? "0")}</td>
                 )}
                 <td className="px-4 py-2 text-right text-slate-700 dark:text-slate-300">{formatAmount(p.sellingPrice)}</td>
+                {canWrite && (
+                  <td data-tour="margin" className="px-4 py-2 text-right">
+                    <MarginValue margin={computeMargin(p.sellingPrice, p.purchasePrice)} />
+                  </td>
+                )}
                 <td className="px-4 py-2 text-right">
                   <button
                     type="button"
@@ -695,7 +725,7 @@ export function ProductsPage() {
               </tr>
               {expanded && (
                 <tr className="bg-slate-50/60 dark:bg-slate-950/40">
-                  <td colSpan={canWrite ? 7 : 5} className="px-4 py-3">
+                  <td colSpan={canWrite ? 8 : 5} className="px-4 py-3">
                     <LocationStockTable
                       rows={stockByLocation(p, locations)}
                       alertThreshold={p.alertThreshold}
@@ -786,6 +816,11 @@ export function ProductsPage() {
               onChange={(e) => setForm({ ...form, sellingPrice: e.target.value })}
             />
           </div>
+          {form.purchasePrice !== "" && form.sellingPrice !== "" && (
+            <p className="-mt-2 text-sm text-slate-500 dark:text-slate-400">
+              Marge : <MarginValue margin={computeMargin(form.sellingPrice, form.purchasePrice)} />
+            </p>
+          )}
           <Input
             label={
               <span className="inline-flex items-center gap-1.5">
@@ -1026,6 +1061,15 @@ export function ProductsPage() {
                     <span className="text-slate-700 dark:text-slate-300">
                       {su.unit.name} = {su.conversionFactor} {sellUnitsTarget.unit.symbol ?? sellUnitsTarget.unit.name} —{" "}
                       {formatAmount(su.sellingPrice)} Ar
+                      {sellUnitsTarget.purchasePrice !== undefined && (
+                        <span className="ml-2 text-xs">
+                          (marge{" "}
+                          <MarginValue
+                            margin={sellUnitMargin(su.sellingPrice, sellUnitsTarget.purchasePrice, su.conversionFactor)}
+                          />
+                          )
+                        </span>
+                      )}
                     </span>
                     <button onClick={() => handleDeleteSellUnit(su.id)} className="text-sm text-red-500 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300">
                       Supprimer
@@ -1084,6 +1128,15 @@ export function ProductsPage() {
                 value={newSellUnit.sellingPrice}
                 onChange={(e) => setNewSellUnit({ ...newSellUnit, sellingPrice: e.target.value })}
               />
+              {sellUnitsTarget.purchasePrice !== undefined && newSellUnit.conversionFactor !== "" && newSellUnit.sellingPrice !== "" && (
+                <p className="-mt-1 text-sm text-slate-500 dark:text-slate-400">
+                  Coût d'achat :{" "}
+                  {formatAmount(Number(sellUnitsTarget.purchasePrice) * Number(newSellUnit.conversionFactor))} Ar — marge :{" "}
+                  <MarginValue
+                    margin={sellUnitMargin(newSellUnit.sellingPrice, sellUnitsTarget.purchasePrice, newSellUnit.conversionFactor)}
+                  />
+                </p>
+              )}
               <div className="flex justify-end gap-2 pt-2">
                 <Button type="button" variant="secondary" onClick={() => setSellUnitsTargetId(null)}>
                   Fermer
