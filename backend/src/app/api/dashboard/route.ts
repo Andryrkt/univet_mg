@@ -52,7 +52,8 @@ export async function GET(request: Request) {
       // Encaissé : même règle que la caisse (tout paiement reçu sur la période).
       prisma.payment.groupBy({ by: ["method"], where: { createdAt: range, sale: saleLocation }, _sum: { amount: true } }),
       prisma.payment.aggregate({ where: { createdAt: range, sale: { cancelledAt: { not: null }, ...saleLocation } }, _sum: { amount: true } }),
-      prisma.expense.aggregate({ where: { date: range, ...saleLocation }, _sum: { amount: true } }),
+      // Dépenses annulées exclues.
+      prisma.expense.aggregate({ where: { date: range, cancelledAt: null, ...saleLocation }, _sum: { amount: true } }),
       prisma.product.findMany({
         where: { isActive: true },
         select: {

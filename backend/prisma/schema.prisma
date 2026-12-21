@@ -82,6 +82,7 @@ model User {
   openedCashSessions    CashSession[]   @relation("CashSessionOpenedBy")
   closedCashSessions    CashSession[]   @relation("CashSessionClosedBy")
   expenses              Expense[]
+  cancelledExpenses     Expense[]       @relation("ExpenseCancelledBy")
   sessions              UserSession[]   @relation("UserSessionUser")
   endedSessions         UserSession[]   @relation("UserSessionEndedBy")
 }
@@ -394,6 +395,12 @@ model Expense {
   createdById String
   createdBy   User            @relation(fields: [createdById], references: [id])
   createdAt   DateTime        @default(now())
+
+  // Annulation tracée (la dépense reste visible mais ne compte plus).
+  cancelledAt   DateTime?
+  cancelledById String?
+  cancelledBy   User?     @relation("ExpenseCancelledBy", fields: [cancelledById], references: [id])
+  cancelReason  String?
 }
 
 model SaleItem {

@@ -10,12 +10,26 @@ import { HelpTooltip } from "../components/ui/HelpTooltip";
 import { Pagination } from "../components/ui/Pagination";
 import { formatAmount } from "../lib/format";
 import { TableContainer } from "../components/ui/TableContainer";
+import { Modal } from "../components/ui/Modal";
+import { useAuth } from "../context/AuthContext";
+
+// Jour local (AAAA-MM-JJ) d'une date, pour la règle « le jour même ».
+function localDay(date: string | Date): string {
+  return new Date(date).toLocaleDateString("sv-SE");
+}
 
 const PAGE_SIZE = 25;
 
 const emptyForm = { categoryId: "", locationId: "", amount: "", method: "CASH" as "CASH" | "OTHER", note: "" };
 
 export function ExpensesPage() {
+  const { user } = useAuth();
+  const isManager = user?.role === "ADMIN" || user?.role === "MODERATOR";
+  const [cancelTarget, setCancelTarget] = useState<Expense | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [categories, setCategories] = useState<ExpenseCategory[]>([]);
   const [locations, setLocations] = useState<Location[]>([]);
@@ -74,6 +88,44 @@ export function ExpensesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, debouncedSearch]);
 
+  // Admin/Modérateur : toujours. Vendeur : sa dépense, le jour même (le
+  // serveur vérifie aussi que la caisse n'est pas clôturée).
+  function canCancel(e: Expense): boolean {
+    if (e.cancelledAt) return false;
+    if (isManager) return true;
+    return e.createdBy.id === user?.id && localDay(e.createdAt) === localDay(new Date());
+  }
+
+  function openCancel(e: Expense) {
+    setCancelTarget(e);
+    setCancelReason("");
+    setCancelError(null);
+  }
+
+  async function confirmCancel(ev: FormEvent) {
+    ev.preventDefault();
+    if (!cancelTarget) return;
+    setCancelling(true);
+    setCancelError(null);
+    try {
+      const res = await api.post<{ ok: boolean; closedSession: boolean }>(`/expenses/${cancelTarget.id}/cancel`, {
+        reason: cancelReason,
+        tzOffset: new Date().getTimezoneOffset(),
+      });
+      setNotice(
+        res.closedSession
+          ? "Dépense annulée. Sa caisse était déjà clôturée : la clôture n'a pas été modifiée (l'écart constaté reste tel quel)."
+          : "Dépense annulée : elle ne compte plus dans la caisse ni dans le tableau de bord."
+      );
+      setCancelTarget(null);
+      await loadExpenses();
+    } catch (e) {
+      setCancelError(e instanceof ApiError ? e.message : "Erreur lors de l'annulation");
+    } finally {
+      setCancelling(false);
+    }
+  }
+
   async function handleCreateCategory(rawName: string) {
     const name = rawName.trim();
     if (!name) return;
@@ -124,6 +176,14 @@ export function ExpensesPage() {
       </div>
 
       {error && <p className="rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
+      {notice && (
+        <p className="flex items-center justify-between rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
+          {notice}
+          <button type="button" onClick={() => setNotice(null)} aria-label="Fermer" className="ml-3">
+            ✕
+          </button>
+        </p>
+      )}
 
       <form data-tour="expense-form" onSubmit={handleSubmit} className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:grid-cols-2">
         <Select
@@ -212,25 +272,65 @@ export function ExpensesPage() {
               <th className="px-4 py-2 text-left font-medium text-slate-600 dark:text-slate-400">Note</th>
               <th className="px-4 py-2 text-right font-medium text-slate-600 dark:text-slate-400">Montant</th>
               <th className="px-4 py-2 text-left font-medium text-slate-600 dark:text-slate-400">Par</th>
+              <th className="px-4 py-2" />
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {expenses.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-4 py-6 text-center text-slate-400 dark:text-slate-500">
+                <td colSpan={8} className="px-4 py-6 text-center text-slate-400 dark:text-slate-500">
                   {search ? "Aucun résultat" : "Aucune dépense. Utilisez le formulaire ci-dessus pour en enregistrer une."}
                 </td>
               </tr>
             ) : (
               expenses.map((e) => (
-                <tr key={e.id} className="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                  <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{new Date(e.date).toLocaleString()}</td>
+                <tr
+                  key={e.id}
+                  className={`transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50 ${e.cancelledAt ? "opacity-50" : ""}`}
+                >
+                  <td className="px-4 py-2 text-slate-700 dark:text-slate-300">
+                    {new Date(e.date).toLocaleString()}
+                    {e.cancelledAt && (
+                      <span
+                        className="ml-2 rounded bg-red-50 px-1.5 py-0.5 text-xs font-medium text-red-700 dark:bg-red-500/10 dark:text-red-300"
+                        title={`Annulée le ${new Date(e.cancelledAt).toLocaleString()}${e.cancelledBy ? ` par ${e.cancelledBy.name}` : ""}${
+                          e.cancelReason ? ` : ${e.cancelReason}` : ""
+                        }`}
+                      >
+                        Annulée
+                      </span>
+                    )}
+                  </td>
                   <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{e.category.name}</td>
                   <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{e.location.name}</td>
                   <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{e.method === "CASH" ? "Espèces" : "Autre"}</td>
-                  <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{e.note ?? "—"}</td>
-                  <td className="px-4 py-2 text-right font-medium text-slate-900 dark:text-slate-100">{formatAmount(e.amount)} Ar</td>
+                  <td className="px-4 py-2 text-slate-700 dark:text-slate-300">
+                    {e.note ?? "—"}
+                    {e.cancelledAt && (
+                      <span className="block text-xs text-red-600 dark:text-red-400">
+                        Annulée{e.cancelledBy ? ` par ${e.cancelledBy.name}` : ""}
+                        {e.cancelReason ? ` : ${e.cancelReason}` : ""}
+                      </span>
+                    )}
+                  </td>
+                  <td
+                    className={`px-4 py-2 text-right font-medium text-slate-900 dark:text-slate-100 ${e.cancelledAt ? "line-through" : ""}`}
+                  >
+                    {formatAmount(e.amount)} Ar
+                  </td>
                   <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{e.createdBy.name}</td>
+                  <td className="px-4 py-2 text-right">
+                    {canCancel(e) && (
+                      <button
+                        type="button"
+                        data-tour="expense-cancel"
+                        onClick={() => openCancel(e)}
+                        className="text-sm text-red-500 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
+                      >
+                        Annuler
+                      </button>
+                    )}
+                  </td>
                 </tr>
               ))
             )}
@@ -239,6 +339,40 @@ export function ExpensesPage() {
       </TableContainer>
 
       <Pagination page={page} totalPages={totalPages} total={total} onChange={setPage} />
+
+      <Modal open={!!cancelTarget} onClose={() => setCancelTarget(null)} title="Annuler la dépense">
+        {cancelTarget && (
+          <form onSubmit={confirmCancel} className="space-y-3 text-sm">
+            <p>
+              {cancelTarget.category.name} — <span className="font-medium">{formatAmount(cancelTarget.amount)} Ar</span> (
+              {cancelTarget.method === "CASH" ? "espèces" : "autre"}, {cancelTarget.location.name}, {new Date(cancelTarget.date).toLocaleString()})
+            </p>
+            <p className="text-slate-500 dark:text-slate-400">
+              La dépense reste dans la liste, barrée, mais ne compte plus dans la caisse ni dans le tableau de bord. Si sa caisse est déjà
+              clôturée, la clôture n'est pas modifiée. L'annulation est définitive.
+            </p>
+            <Input
+              label="Motif"
+              required
+              autoFocus
+              value={cancelReason}
+              onChange={(e) => setCancelReason(e.target.value)}
+              placeholder="ex. saisie en double, mauvais montant…"
+            />
+            {cancelError && (
+              <p className="rounded-lg bg-red-50 px-3 py-2 text-red-700 dark:bg-red-500/10 dark:text-red-300">{cancelError}</p>
+            )}
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setCancelTarget(null)}>
+                Retour
+              </Button>
+              <Button type="submit" variant="danger" disabled={cancelling || !cancelReason.trim()}>
+                {cancelling ? "Annulation…" : "Annuler la dépense"}
+              </Button>
+            </div>
+          </form>
+        )}
+      </Modal>
     </div>
   );
 }

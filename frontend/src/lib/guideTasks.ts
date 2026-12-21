@@ -146,6 +146,8 @@ export const guideTasks: GuideTask[] = [
     content: [
       "Dans « Dépenses », enregistrez chaque sortie d'argent du cabinet (loyer, salaires, transport, fournitures…) avec sa catégorie, son emplacement et son mode de paiement.",
       "Une dépense en espèces est automatiquement déduite du montant théorique de la caisse à sa prochaine clôture. Une dépense par un autre moyen (virement, Mvola…) est seulement enregistrée pour le suivi comptable.",
+      "Dépense saisie par erreur (en double, mauvais montant…) : cliquez sur « Annuler » sur sa ligne et indiquez le motif. Elle reste dans la liste, barrée avec le motif et l'auteur de l'annulation, mais ne compte plus dans la caisse ni dans le bénéfice du tableau de bord. Pour corriger un montant, annulez puis ressaisissez la bonne dépense.",
+      "Qui peut annuler : un vendeur, ses propres dépenses le jour même et, pour une dépense en espèces, tant que la caisse n'est pas clôturée ; un Admin ou un Modérateur, n'importe quelle dépense. Si la caisse est déjà clôturée, sa clôture n'est pas recalculée : l'écart constaté à la clôture reste tel quel.",
       "Les catégories de dépenses se gèrent dans « Catégories de dépenses » (réservé aux Admins et Modérateurs) : vous pouvez en ajouter, renommer ou supprimer selon vos besoins.",
     ],
   },
@@ -203,7 +205,7 @@ export const guideTasks: GuideTask[] = [
           "Complet : créer, modifier, supprimer",
           "Créer un client, ajouter des animaux — ni modification ni suppression",
         ],
-        ["Dépenses", "Voir et enregistrer", "Voir et enregistrer", "Voir et enregistrer"],
+        ["Dépenses", "Voir, enregistrer, annuler", "Voir, enregistrer, annuler", "Voir, enregistrer, annuler les siennes le jour même"],
         ["Catégories de dépenses", "Complet", "Complet", "Non"],
         ["Utilisateurs, Connexions, Paramètres", "Complet", "Non", "Non"],
       ],
