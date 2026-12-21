@@ -78,7 +78,7 @@ export async function GET(request: Request) {
           text(localDateTime(e.date, tzOffset)),
           text(categoryLabel(e.category)),
           text(e.supplier?.name ?? e.payeeName),
-          text(e.location.name),
+          text(e.location?.name ?? "Global (tous les emplacements)"),
           text(METHOD_LABELS[e.method]),
           amount(e.amount),
           text(e.note),

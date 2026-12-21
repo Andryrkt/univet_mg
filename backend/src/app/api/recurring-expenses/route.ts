@@ -4,6 +4,7 @@ import { requireRole, handleApiError } from "@/lib/api-helpers";
 import { parseTzOffset } from "@/lib/local-day";
 import { localMonthKey } from "@/lib/expense-report";
 import { parseRecurringInput, recurringInclude } from "@/lib/recurring-input";
+import { assertGlobalIsOther } from "@/lib/expense-location";
 
 // Modèles de dépenses récurrentes (Admin/Modérateur).
 export async function GET(request: Request) {
@@ -24,13 +25,14 @@ export async function POST(request: Request) {
     const user = await requireRole(request, ["ADMIN", "MODERATOR"]);
     const body = await request.json();
     const data = await parseRecurringInput(body, false);
+    assertGlobalIsOther(data.locationId as string | null, data.method as string);
     // Premier mois : celui choisi, sinon le mois en cours.
     const startMonth = (data.startMonth as string | undefined) ?? localMonthKey(new Date(), parseTzOffset(String(body.tzOffset ?? "")));
     const created = await prisma.recurringExpense.create({
       data: {
         name: data.name as string,
         categoryId: data.categoryId as string,
-        locationId: data.locationId as string,
+        locationId: data.locationId as string | null,
         amount: data.amount as number,
         method: data.method as "CASH" | "OTHER",
         dayOfMonth: data.dayOfMonth as number,

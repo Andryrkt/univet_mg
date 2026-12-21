@@ -29,7 +29,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
       // Caisse clôturée de la dépense (espèces seulement) : celle à laquelle
       // elle est rattachée, ou pour une ancienne dépense celle qui couvre sa date.
       const closedSession =
-        expense.method !== "CASH" || pending
+        expense.method !== "CASH" || pending || !expense.locationId
           ? null
           : expense.cashSessionId
             ? await tx.cashSession.findFirst({ where: { id: expense.cashSessionId, closedAt: { not: null } }, select: { id: true } })

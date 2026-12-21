@@ -45,7 +45,7 @@ export function ExpenseReportPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-1.5">
           <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100">Rapport des dépenses</h1>
-          <HelpTooltip text="Évolution des dépenses mois par mois et répartition par catégorie du mois choisi, comparée au mois précédent. Les dépenses annulées ne sont pas comptées." />
+          <HelpTooltip text="Évolution des dépenses mois par mois et répartition par catégorie du mois choisi, comparée au mois précédent. Les dépenses annulées ne sont pas comptées. « Tous les emplacements » inclut les dépenses globales ; un emplacement choisi ne montre que ses propres dépenses." />
         </div>
         <Link to="/depenses" className="text-sm text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100">
           ← Liste des dépenses
@@ -63,6 +63,7 @@ export function ExpenseReportPage() {
                 {l.isActive ? "" : " (désactivé)"}
               </option>
             ))}
+            <option value="global">Dépenses globales uniquement</option>
           </select>
         </label>
         <div className="inline-flex rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800" role="group" aria-label="Période">
