@@ -1,12 +1,13 @@
 import type { Location, Product } from "./types";
 import { expiredQuantity, expiryDay, isExpired, todayIso } from "./expiry";
 import { normalizeText } from "./search";
+import { computeMargin } from "./margin";
 
 // Filtres et tri de la page Produits (liste chargée en entier, côté navigateur).
 
 export type StockState = "" | "out" | "low" | "expired" | "expiring" | "ok";
 export type ActiveFilter = "active" | "inactive" | "all";
-export type SortKey = "name" | "category" | "purchasePrice" | "sellingPrice" | "stock";
+export type SortKey = "name" | "category" | "purchasePrice" | "sellingPrice" | "margin" | "stock";
 export type SortDir = "asc" | "desc";
 
 export type ProductFilters = {
@@ -108,7 +109,7 @@ export function filterProducts(products: Product[], f: ProductFilters, expiryAle
 
 export function sortProducts(products: Product[], key: SortKey, dir: SortDir, locationId: string): Product[] {
   const sign = dir === "asc" ? 1 : -1;
-  const value = (p: Product): number | string => {
+  const value = (p: Product): number | string | null => {
     switch (key) {
       case "name":
         return normalizeText(p.name);
@@ -118,6 +119,8 @@ export function sortProducts(products: Product[], key: SortKey, dir: SortDir, lo
         return Number(p.purchasePrice ?? 0);
       case "sellingPrice":
         return Number(p.sellingPrice);
+      case "margin":
+        return computeMargin(p.sellingPrice, p.purchasePrice)?.percent ?? null;
       case "stock":
         return sellableAt(p, locationId || undefined);
     }
@@ -125,6 +128,11 @@ export function sortProducts(products: Product[], key: SortKey, dir: SortDir, lo
   return [...products].sort((a, b) => {
     const va = value(a);
     const vb = value(b);
+    // Marge inconnue (prix d'achat manquant) : toujours en fin de liste.
+    if (va === null || vb === null) {
+      if (va !== vb) return va === null ? 1 : -1;
+      return normalizeText(a.name).localeCompare(normalizeText(b.name), "fr");
+    }
     const cmp = typeof va === "number" && typeof vb === "number" ? va - vb : String(va).localeCompare(String(vb), "fr");
     // À égalité, ordre alphabétique stable.
     return cmp !== 0 ? cmp * sign : normalizeText(a.name).localeCompare(normalizeText(b.name), "fr");

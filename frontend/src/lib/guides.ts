@@ -176,7 +176,13 @@ export const guides: Guide[] = [
       {
         target: "table",
         title: "La liste des produits",
-        text: "Le code à 3 lettres indique la catégorie. Les produits désactivés apparaissent grisés. Un badge rouge « X périmés » signale du stock périmé, non vendable. Cliquez sur un en-tête (Nom, Catégorie, Prix, Stock) pour trier ; un second clic inverse l'ordre.",
+        text: "Le code à 3 lettres indique la catégorie. Les produits désactivés apparaissent grisés. Un badge rouge « X périmés » signale du stock périmé, non vendable. Cliquez sur un en-tête (Nom, Catégorie, Prix, Marge, Stock) pour trier ; un second clic inverse l'ordre.",
+      },
+      {
+        target: "margin",
+        title: "La marge",
+        text: "Prix de vente − prix d'achat pour l'unité de stock, et la part du prix de vente qu'elle représente. En rouge : vendu à perte ou sans marge. « Prix d'achat ? » : prix d'achat à 0, à compléter (il fausse aussi le bénéfice du tableau de bord). Triez sur « Marge » pour voir d'abord les moins rentables. La marge est aussi indiquée en saisissant les prix d'un produit et pour chaque unité de vente.",
+        roles: MANAGERS,
       },
       {
         target: "stock-detail",
