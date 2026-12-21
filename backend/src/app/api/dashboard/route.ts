@@ -3,9 +3,9 @@ import { prisma } from "@/lib/prisma";
 import { requireUser, handleApiError } from "@/lib/api-helpers";
 import { startOfToday } from "@/lib/stock-batches";
 import { computeCashSessionTotals } from "@/lib/cash-session-totals";
+import { DAY_MS, parseTzOffset, startOfLocalDay } from "@/lib/local-day";
 
 const SETTINGS_ID = "singleton";
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 type LowStockAlert = {
   productId: string;
@@ -15,14 +15,6 @@ type LowStockAlert = {
   expiredQuantity: number;
   alertThreshold: number;
 };
-
-// Début du jour local du navigateur : `tzOffset` = Date.getTimezoneOffset()
-// côté client (en minutes, ex. -180 à Madagascar). Le serveur tourne en UTC.
-function startOfLocalDay(tzOffsetMinutes: number): Date {
-  const offsetMs = tzOffsetMinutes * 60 * 1000;
-  const localNow = Date.now() - offsetMs;
-  return new Date(Math.floor(localNow / DAY_MS) * DAY_MS + offsetMs);
-}
 
 function toNumber(value: { toString(): string } | null | undefined): number {
   return value ? Number(value.toString()) : 0;
@@ -34,8 +26,7 @@ export async function GET(request: Request) {
   try {
     const user = await requireUser(request);
     const { searchParams } = new URL(request.url);
-    const rawOffset = Number(searchParams.get("tzOffset"));
-    const tzOffset = Number.isFinite(rawOffset) ? Math.max(-840, Math.min(840, rawOffset)) : 0;
+    const tzOffset = parseTzOffset(searchParams.get("tzOffset"));
     const dayStart = startOfLocalDay(tzOffset);
     const today = { gte: dayStart, lt: new Date(dayStart.getTime() + DAY_MS) };
 
