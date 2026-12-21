@@ -9,6 +9,10 @@ export type ActivePromotion = {
   percent: number | null;
   price: number | null;
   promotionName: string;
+  promotionId: string;
+  locationId: string | null;
+  locationName: string | null;
+  endsAt: string; // AAAA-MM-JJ, dernier jour inclus
 };
 
 export type DiscountSource = "PROMOTION" | "LOYALTY" | "MANUAL";

@@ -171,12 +171,17 @@ export const guides: Guide[] = [
       {
         target: "product-filters",
         title: "Rechercher et filtrer",
-        text: "Cherchez par nom, référence, catégorie ou unité, puis affinez : catégorie (sous-catégories comprises), emplacement (la colonne Stock montre alors le stock de cet emplacement), état du stock (rupture, stock bas, lots périmés, péremption proche, normal) et produits actifs ou désactivés. « Réinitialiser les filtres » efface tout.",
+        text: "Cherchez par nom, référence, catégorie ou unité, puis affinez : catégorie (sous-catégories comprises), emplacement (la colonne Stock montre alors le stock de cet emplacement), état du stock (rupture, stock bas, lots périmés, péremption proche, normal) produits actifs ou désactivés, et « En promotion » (promotions du jour). « Réinitialiser les filtres » efface tout.",
       },
       {
         target: "table",
         title: "La liste des produits",
         text: "Le code à 3 lettres indique la catégorie. Les produits désactivés apparaissent grisés. Un badge rouge « X périmés » signale du stock périmé, non vendable. Cliquez sur un en-tête (Nom, Catégorie, Prix, Marge, Stock) pour trier ; un second clic inverse l'ordre.",
+      },
+      {
+        target: "promo-badge",
+        title: "Produits en promotion",
+        text: "Le badge « Promo » signale une promotion valable aujourd'hui (ex. « Promo −10 % » ; « Promo ×2 » s'il y en a plusieurs). Survolez-le pour voir la promotion, l'emplacement et la date de fin. Avec un filtre Emplacement, seules les promotions de cet emplacement ou de tous sont prises en compte. Admin et Modérateur : un clic ouvre la page Promotions.",
       },
       {
         target: "margin",
