@@ -179,6 +179,12 @@ export const guides: Guide[] = [
         text: "Le code à 3 lettres indique la catégorie. Les produits désactivés apparaissent grisés. Un badge rouge « X périmés » signale du stock périmé, non vendable. Cliquez sur un en-tête (Nom, Catégorie, Prix, Marge, Stock) pour trier ; un second clic inverse l'ordre.",
       },
       {
+        target: "select-products",
+        title: "Modifier les prix en masse",
+        text: "Cochez des produits (la case de l'en-tête coche tous les produits filtrés, toutes pages comprises) puis cliquez sur « Modifier les prix » : hausse ou baisse en % ou en Ar, ou marge cible, avec arrondi. Un aperçu montre chaque nouveau prix avant d'appliquer.",
+        roles: MANAGERS,
+      },
+      {
         target: "promo-badge",
         title: "Produits en promotion",
         text: "Le badge « Promo » signale une promotion valable aujourd'hui (ex. « Promo −10 % » ; « Promo ×2 » s'il y en a plusieurs). Survolez-le pour voir la promotion, l'emplacement et la date de fin. Avec un filtre Emplacement, seules les promotions de cet emplacement ou de tous sont prises en compte. Admin et Modérateur : un clic ouvre la page Promotions.",
