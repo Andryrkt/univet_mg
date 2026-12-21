@@ -4,6 +4,7 @@ import { ProtectedRoute } from "./components/RoleGuard";
 import { LoginPage } from "./pages/LoginPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { ProductsPage } from "./pages/ProductsPage";
+import { ProductDetailPage } from "./pages/ProductDetailPage";
 import { CategoriesPage } from "./pages/CategoriesPage";
 import { UnitsPage } from "./pages/UnitsPage";
 import { SuppliersPage } from "./pages/SuppliersPage";
@@ -74,6 +75,7 @@ function App() {
       >
         <Route path="/" element={<DashboardPage />} />
         <Route path="/produits" element={<ProductsPage />} />
+        <Route path="/produits/:id" element={<ProductDetailPage />} />
         <Route
           path="/categories"
           element={

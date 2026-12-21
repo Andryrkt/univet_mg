@@ -176,7 +176,7 @@ export const guides: Guide[] = [
       {
         target: "table",
         title: "La liste des produits",
-        text: "Le code à 3 lettres indique la catégorie. Les produits désactivés apparaissent grisés. Un badge rouge « X périmés » signale du stock périmé, non vendable. Cliquez sur un en-tête (Nom, Catégorie, Prix, Marge, Stock) pour trier ; un second clic inverse l'ordre.",
+        text: "Cliquez sur le nom d'un produit pour ouvrir sa fiche (ventes, lots, achats…). Le code à 3 lettres indique la catégorie. Les produits désactivés apparaissent grisés. Un badge rouge « X périmés » signale du stock périmé, non vendable. Cliquez sur un en-tête (Nom, Catégorie, Prix, Marge, Stock) pour trier ; un second clic inverse l'ordre.",
       },
       {
         target: "select-products",
@@ -205,6 +205,35 @@ export const guides: Guide[] = [
         title: "Les actions",
         text: "Survolez une icône pour voir son nom : unités de vente (vendre aussi à la boîte, par ex.), ajuster le stock (corriger une quantité, ajouter une date de péremption, retirer un lot périmé ou corriger sa date), modifier, désactiver.",
         roles: MANAGERS,
+      },
+    ],
+  },
+  {
+    id: "fiche-produit",
+    path: "/produits/:id",
+    title: "Fiche produit",
+    summary: "Tout sur un produit : prix, ventes, stock par emplacement, lots, unités de vente, promotions, achats et mouvements.",
+    howToOpen: "Cliquez sur le nom d'un produit dans la page Produits.",
+    steps: [
+      { title: "Fiche produit", text: "Toutes les informations d'un produit sur une seule page. « ← Produits » revient à la liste." },
+      {
+        target: "product-prices",
+        title: "Prix",
+        text: "Prix de vente par unité de stock. Admins et Modérateurs voient aussi le prix d'achat et la marge.",
+      },
+      {
+        target: "product-sales",
+        title: "Ventes",
+        text: "Quantités vendues et chiffre d'affaires sur 30 et 90 jours (ventes non annulées, retours déduits), et date de la dernière vente.",
+      },
+      {
+        target: "product-stock",
+        title: "Stock et couverture",
+        text: "Stock vendable (lots périmés déduits) et couverture : le nombre de jours que durera ce stock au rythme des ventes des 30 derniers jours. Utile pour savoir quand recommander.",
+      },
+      {
+        title: "Lots, unités, achats et mouvements",
+        text: "Plus bas : le stock de chaque emplacement, les lots avec leur date de péremption, les unités de vente et les promotions du jour. Admins et Modérateurs voient aussi les dernières commandes fournisseur (avec le prix payé) et les derniers mouvements de stock, et peuvent ajuster le stock ou modifier le produit depuis les boutons en haut.",
       },
     ],
   },
