@@ -31,6 +31,7 @@ import { Modal } from "../components/ui/Modal";
 import { HelpTooltip } from "../components/ui/HelpTooltip";
 import { ChevronDownIcon, PlusIcon, LayersIcon, PlusMinusIcon, PencilIcon, BanIcon, TrashIcon, XIcon } from "../components/ui/icons";
 import { IconButton } from "../components/ui/IconButton";
+import { BulkPriceModal } from "../components/products/BulkPriceModal";
 import { SearchInput } from "../components/ui/SearchInput";
 import { useClientPagination } from "../hooks/useClientPagination";
 import { TableContainer } from "../components/ui/TableContainer";
@@ -189,6 +190,10 @@ export function ProductsPage() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [promotions, setPromotions] = useState<ActivePromotion[]>([]);
   const [promoOnly, setPromoOnly] = useState(false);
+  // Sélection pour la modification des prix en masse (Admin/Modérateur).
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const { settings } = useSettings();
   const [searchParams, setSearchParams] = useSearchParams();
   // Produit mis en évidence après un lien depuis le tableau de bord.
@@ -540,6 +545,43 @@ export function ProductsPage() {
     );
   }
 
+  const selectedProducts = products.filter((p) => selectedIds.has(p.id));
+  const allFilteredSelected = filteredProducts.length > 0 && filteredProducts.every((p) => selectedIds.has(p.id));
+
+  function toggleSelected(id: string) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  // Case de l'en-tête : sélectionne ou retire tous les produits filtrés (toutes les pages).
+  function toggleAllFiltered() {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      for (const p of filteredProducts) {
+        if (allFilteredSelected) next.delete(p.id);
+        else next.add(p.id);
+      }
+      return next;
+    });
+  }
+
+  async function handleBulkDone(result: { updated: number; sellUnitsUpdated: number; skipped: { name: string; reason: string }[] }) {
+    setBulkOpen(false);
+    setSelectedIds(new Set());
+    const parts = [`${result.updated} produit${result.updated > 1 ? "s" : ""} modifié${result.updated > 1 ? "s" : ""}`];
+    if (result.sellUnitsUpdated > 0) {
+      parts.push(`${result.sellUnitsUpdated} unité${result.sellUnitsUpdated > 1 ? "s" : ""} de vente`);
+    }
+    const ignored = result.skipped.filter((s) => s.reason !== "Prix inchangé").length;
+    if (ignored > 0) parts.push(`${ignored} ignoré${ignored > 1 ? "s" : ""}`);
+    setNotice(`Prix mis à jour : ${parts.join(", ")}.`);
+    await load();
+  }
+
   const { page, setPage, total, totalPages, pageItems: pagedProducts } = useClientPagination(
     filteredProducts,
     `${search}|${categoryFilter}|${locationFilter}|${stockStateFilter}|${activeFilter}|${promoOnly}|${sortKey}|${sortDir}`
@@ -640,12 +682,52 @@ export function ProductsPage() {
         )}
       </div>
 
+      {canWrite && selectedIds.size > 0 && (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg bg-slate-100 px-3 py-2 text-sm dark:bg-slate-800">
+          <span className="text-slate-700 dark:text-slate-300">
+            {selectedIds.size} produit{selectedIds.size > 1 ? "s" : ""} sélectionné{selectedIds.size > 1 ? "s" : ""}
+          </span>
+          <Button data-tour="bulk-price" onClick={() => setBulkOpen(true)}>
+            Modifier les prix
+          </Button>
+          <button
+            type="button"
+            onClick={() => setSelectedIds(new Set())}
+            className="text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+          >
+            Tout désélectionner
+          </button>
+        </div>
+      )}
+
+      {notice && (
+        <p className="flex items-center justify-between rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
+          {notice}
+          <button type="button" onClick={() => setNotice(null)} aria-label="Fermer" className="ml-3">
+            ✕
+          </button>
+        </p>
+      )}
+
       {error && <p className="rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
 
       <TableContainer scrollKey={page}>
         <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-sm">
           <thead className="bg-slate-50 dark:bg-slate-950">
             <tr>
+              {canWrite && (
+                <th className="w-8 px-3 py-2">
+                  <input
+                    type="checkbox"
+                    data-tour="select-products"
+                    checked={allFilteredSelected}
+                    onChange={toggleAllFiltered}
+                    aria-label="Sélectionner tous les produits filtrés"
+                    title="Sélectionner tous les produits filtrés (toutes les pages)"
+                    className="h-4 w-4 rounded border-slate-300 dark:border-slate-700"
+                  />
+                </th>
+              )}
               {sortHeader("name", "Nom")}
               {sortHeader("category", "Catégorie")}
               <th className="px-4 py-2 text-left font-medium text-slate-600 dark:text-slate-400">Unité</th>
@@ -677,7 +759,7 @@ export function ProductsPage() {
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {filteredProducts.length === 0 && (
               <tr>
-                <td colSpan={canWrite ? 8 : 5} className="px-4 py-6 text-center text-slate-400 dark:text-slate-500">
+                <td colSpan={canWrite ? 9 : 5} className="px-4 py-6 text-center text-slate-400 dark:text-slate-500">
                   {hasFilters
                     ? "Aucun résultat"
                     : canWrite
@@ -698,6 +780,17 @@ export function ProductsPage() {
                   p.id === highlightId ? "bg-blue-50 dark:bg-blue-500/10" : ""
                 }`}
               >
+                {canWrite && (
+                  <td className="w-8 px-3 py-2">
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.has(p.id)}
+                      onChange={() => toggleSelected(p.id)}
+                      aria-label={`Sélectionner ${p.name}`}
+                      className="h-4 w-4 rounded border-slate-300 dark:border-slate-700"
+                    />
+                  </td>
+                )}
                 <td className="px-4 py-2 text-slate-700 dark:text-slate-300">
                   {p.name}
                   {p.sku ? <span className="ml-1 text-xs text-slate-400 dark:text-slate-500">({p.sku})</span> : null}
@@ -768,7 +861,7 @@ export function ProductsPage() {
               </tr>
               {expanded && (
                 <tr className="bg-slate-50/60 dark:bg-slate-950/40">
-                  <td colSpan={canWrite ? 8 : 5} className="px-4 py-3">
+                  <td colSpan={canWrite ? 9 : 5} className="px-4 py-3">
                     <LocationStockTable
                       rows={stockByLocation(p, locations)}
                       alertThreshold={p.alertThreshold}
@@ -1084,6 +1177,10 @@ export function ProductsPage() {
           </form>
         )}
       </Modal>
+
+      {canWrite && (
+        <BulkPriceModal products={selectedProducts} open={bulkOpen} onClose={() => setBulkOpen(false)} onDone={handleBulkDone} />
+      )}
 
       <Modal
         open={!!sellUnitsTarget}
