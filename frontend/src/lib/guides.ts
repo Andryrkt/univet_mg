@@ -104,9 +104,14 @@ export const guides: Guide[] = [
         text: "Choisissez un emplacement pour n'afficher que ses chiffres : ventes, encaissé, dépenses, bénéfice, courbe, produits les plus vendus, caisse, créances et alertes de stock. « Tous les emplacements » additionne tout. Le choix est mémorisé sur cet ordinateur.",
       },
       {
+        target: "dashboard-period",
+        title: "Choisir la période",
+        text: "Aujourd'hui, 7 derniers jours ou mois en cours : les chiffres juste en dessous (ventes, chiffre d'affaires, encaissé, dépenses, bénéfice) portent sur la période choisie. Caisses, créances et alertes montrent toujours la situation actuelle.",
+      },
+      {
         target: "dashboard-stats",
-        title: "Les chiffres du jour",
-        text: "Ventes du jour et chiffre d'affaires (ventes annulées non comptées), encaissé du jour par moyen de paiement, dépenses du jour et nombre de produits actifs. Le chiffre d'affaires compte toutes les ventes, même à crédit ; l'encaissé ne compte que l'argent reçu. Admin et Modérateur voient aussi le bénéfice du jour : ventes − coût d'achat des produits vendus − dépenses. Tout se remet à zéro chaque jour.",
+        title: "Les chiffres de la période",
+        text: "Ventes et chiffre d'affaires (ventes annulées non comptées), encaissé par moyen de paiement, dépenses et nombre de produits actifs. Le chiffre d'affaires compte toutes les ventes, même à crédit ; l'encaissé ne compte que l'argent reçu. Admin et Modérateur voient aussi le bénéfice : ventes − coût d'achat des produits vendus − dépenses. Sur « Aujourd'hui », tout se remet à zéro chaque jour.",
       },
       {
         target: "dashboard-trend",

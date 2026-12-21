@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireUser, handleApiError } from "@/lib/api-helpers";
 import { startOfToday } from "@/lib/stock-batches";
 import { computeCashSessionTotals } from "@/lib/cash-session-totals";
-import { DAY_MS, parseTzOffset, startOfLocalDay } from "@/lib/local-day";
+import { DAY_MS, SUMMARY_PERIODS, parseTzOffset, summaryRange, type SummaryPeriod } from "@/lib/local-day";
 
 const SETTINGS_ID = "singleton";
 
@@ -29,8 +29,11 @@ export async function GET(request: Request) {
     const user = await requireUser(request);
     const { searchParams } = new URL(request.url);
     const tzOffset = parseTzOffset(searchParams.get("tzOffset"));
-    const dayStart = startOfLocalDay(tzOffset);
-    const today = { gte: dayStart, lt: new Date(dayStart.getTime() + DAY_MS) };
+    // Période des chiffres de synthèse : aujourd'hui (défaut), 7 derniers jours
+    // ou mois en cours. Caisses, créances et alertes restent l'état actuel.
+    const rawPeriod = searchParams.get("period");
+    const period: SummaryPeriod = SUMMARY_PERIODS.includes(rawPeriod as SummaryPeriod) ? (rawPeriod as SummaryPeriod) : "today";
+    const range = summaryRange(period, tzOffset);
     // Filtre facultatif par emplacement (absent = tous les emplacements).
     const locationId = searchParams.get("locationId") || undefined;
     const saleLocation = locationId ? { locationId } : {};
@@ -45,11 +48,11 @@ export async function GET(request: Request) {
 
     const [salesToday, payments, cancelledPayments, expensesToday, products, lastSales] = await Promise.all([
       // Ventes annulées exclues du nombre de ventes et du chiffre d'affaires.
-      prisma.sale.aggregate({ where: { createdAt: today, cancelledAt: null, ...saleLocation }, _count: true, _sum: { totalAmount: true } }),
-      // Encaissé : même règle que la caisse (tout paiement reçu aujourd'hui).
-      prisma.payment.groupBy({ by: ["method"], where: { createdAt: today, sale: saleLocation }, _sum: { amount: true } }),
-      prisma.payment.aggregate({ where: { createdAt: today, sale: { cancelledAt: { not: null }, ...saleLocation } }, _sum: { amount: true } }),
-      prisma.expense.aggregate({ where: { date: today, ...saleLocation }, _sum: { amount: true } }),
+      prisma.sale.aggregate({ where: { createdAt: range, cancelledAt: null, ...saleLocation }, _count: true, _sum: { totalAmount: true } }),
+      // Encaissé : même règle que la caisse (tout paiement reçu sur la période).
+      prisma.payment.groupBy({ by: ["method"], where: { createdAt: range, sale: saleLocation }, _sum: { amount: true } }),
+      prisma.payment.aggregate({ where: { createdAt: range, sale: { cancelledAt: { not: null }, ...saleLocation } }, _sum: { amount: true } }),
+      prisma.expense.aggregate({ where: { date: range, ...saleLocation }, _sum: { amount: true } }),
       prisma.product.findMany({
         where: { isActive: true },
         select: {
@@ -156,9 +159,9 @@ export async function GET(request: Request) {
       })),
     };
 
-    // Bénéfice du jour (Admin/Modérateur seulement : repose sur le prix
+    // Bénéfice de la période (Admin/Modérateur seulement : repose sur le prix
     // d'achat). Coût des produits vendus = quantités sorties du stock par les
-    // ventes non annulées du jour (en unité de stock, donc conversions des
+    // ventes non annulées de la période (en unité de stock, donc conversions des
     // unités de vente incluses) × prix d'achat actuel du produit.
     let profit: { revenue: number; costOfGoods: number; grossMargin: number; expenses: number; net: number; productsWithoutCost: number } | null =
       null;
@@ -170,7 +173,7 @@ export async function GET(request: Request) {
         JOIN "Sale" s ON s."id" = m."referenceId"
         JOIN "Product" p ON p."id" = m."productId"
         WHERE m."type" = 'SALE' AND m."referenceType" = 'Sale'
-          AND s."cancelledAt" IS NULL AND s."createdAt" >= ${today.gte} AND s."createdAt" < ${today.lt} ${saleLocationSql}`;
+          AND s."cancelledAt" IS NULL AND s."createdAt" >= ${range.gte} AND s."createdAt" < ${range.lt} ${saleLocationSql}`;
       const revenue = toNumber(salesToday._sum.totalAmount);
       const costOfGoods = Number(String(cost?.cost ?? 0));
       const expenses = toNumber(expensesToday._sum.amount);
@@ -240,7 +243,9 @@ export async function GET(request: Request) {
       .sort((a, b) => (a.lastSaleDate ?? "").localeCompare(b.lastSaleDate ?? ""));
 
     return NextResponse.json({
-      today: {
+      summary: {
+        period,
+        from: range.gte.toISOString(),
         salesCount: salesToday._count,
         revenue: toNumber(salesToday._sum.totalAmount),
         collected: { total: cash + other, cash, other, onCancelledSales: toNumber(cancelledPayments._sum.amount) },

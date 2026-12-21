@@ -46,6 +46,7 @@ export const guideTasks: GuideTask[] = [
       "La courbe des ventes montre le chiffre d'affaires jour par jour sur 7 ou 30 jours, et compare le total à la période précédente de même durée (ex. « +12 % par rapport aux 7 jours précédents »).",
       "« Produits les plus vendus » classe les 5 produits qui ont rapporté le plus sur 7 ou 30 jours. La quantité est donnée en unité de stock : 2 boîtes de 10 comprimés comptent pour 20 comprimés.",
       "Les alertes du tableau de bord sont cliquables : un clic ouvre le produit concerné dans « Produits ». Pour un lot qui périme ou un stock bas, la fenêtre « Ajuster le stock » s'ouvre directement à l'emplacement concerné (Admin et Modérateur).",
+      "Au-dessus des chiffres, choisissez la période : « Aujourd'hui », « 7 jours » (les 7 derniers jours, aujourd'hui compris) ou « Ce mois » (depuis le 1er du mois). Ventes, chiffre d'affaires, encaissé, dépenses et bénéfice suivent ce choix, qui est mémorisé sur l'ordinateur.",
       "En haut du tableau de bord, le menu « Emplacement » limite tous les chiffres et alertes à un seul emplacement. « Tous les emplacements » additionne tout. Le choix est mémorisé sur l'ordinateur.",
       "Le tableau de bord montre aussi l'état des caisses (ouverte ou fermée, espèces attendues) et les créances clients (total restant dû, ventes impayées les plus anciennes, cliquables).",
     ],
