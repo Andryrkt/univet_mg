@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, ApiError } from "../../lib/api";
 import type { Expense } from "../../lib/types";
 import { formatAmount } from "../../lib/format";
+import { categoryLabel } from "../../lib/expense-categories";
 import { Modal } from "../ui/Modal";
 import { Input } from "../ui/Input";
 import { Button } from "../ui/Button";
@@ -119,7 +120,7 @@ export function ReceiptModal({
     <Modal open onClose={onClose} title="Justificatif" wide>
       <div className="space-y-4 text-sm">
         <p className="text-slate-500 dark:text-slate-400">
-          {expense.category.name} — <span className="font-medium text-slate-900 dark:text-slate-100">{formatAmount(expense.amount)} Ar</span>{" "}
+          {categoryLabel(expense.category)} — <span className="font-medium text-slate-900 dark:text-slate-100">{formatAmount(expense.amount)} Ar</span>{" "}
           · {expense.location.name} · {new Date(expense.date).toLocaleString()}
           {fields.receiptNumber ? ` · pièce n° ${fields.receiptNumber}` : ""}
         </p>

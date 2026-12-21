@@ -718,7 +718,7 @@ export const guides: Guide[] = [
       {
         target: "expense-report-budgets",
         title: "Budgets",
-        text: "Pour chaque catégorie qui a un budget mensuel : jauge de ce qui est dépensé dans le mois choisi (tous emplacements). Bleu : normal ; orange : 80 % atteints ; rouge : dépassé. Les dépenses encore à valider sont indiquées à part. Les budgets se fixent dans « Catégories de dépenses ».",
+        text: "Pour chaque catégorie qui a un budget mensuel : jauge de ce qui est dépensé dans le mois choisi (tous emplacements). Bleu : normal ; orange : 80 % atteints ; rouge : dépassé. Les dépenses encore à valider sont indiquées à part. Le budget d'une catégorie principale inclut ses sous-catégories. Les budgets se fixent dans « Catégories de dépenses ».",
       },
       {
         target: "expense-report-categories",
@@ -757,15 +757,26 @@ export const guides: Guide[] = [
     summary: "Les catégories proposées lors de l'enregistrement d'une dépense.",
     roles: MANAGERS,
     steps: [
-      { title: "Catégories de dépenses", text: "Classez vos dépenses (loyer, salaires, transport, fournitures…)." },
+      {
+        title: "Catégories de dépenses",
+        text: "Classez vos dépenses (loyer, salaires, transport, fournitures…), avec des sous-catégories si besoin, par exemple Charges › Électricité.",
+      },
       {
         target: "add",
         title: "Ajouter une catégorie",
-        text: "Elle sera aussitôt proposée dans la page Dépenses. Vous pouvez lui fixer un budget mensuel (facultatif, tous emplacements confondus).",
+        text: "Elle sera aussitôt proposée dans la page Dépenses. Choisissez une catégorie principale pour en faire une sous-catégorie (un seul niveau), et fixez si vous voulez un budget mensuel (facultatif, tous emplacements confondus).",
       },
-      { target: "search", title: "Rechercher", text: "Filtrez la liste." },
-      { target: "table", title: "La liste", text: "Toutes les catégories, avec leur budget mensuel." },
-      { target: "row-actions", title: "Les actions", text: "Renommez une catégorie, changez ou retirez son budget (champ vide), ou supprimez-la." },
+      { target: "search", title: "Rechercher", text: "Filtrez la liste. Cochez « Afficher les désactivées » pour revoir les catégories désactivées." },
+      {
+        target: "table",
+        title: "La liste",
+        text: "Pour chaque catégorie : nombre et total des dépenses du mois en cours, budget mensuel et statut. Le total d'une catégorie principale inclut ses sous-catégories, et son budget les couvre aussi.",
+      },
+      {
+        target: "row-actions",
+        title: "Les actions",
+        text: "Ajoutez une sous-catégorie, modifiez (nom, catégorie principale, budget), désactivez ou réactivez. Une catégorie désactivée n'est plus proposée pour les nouvelles dépenses, mais son historique reste. Seule une catégorie jamais utilisée peut être supprimée.",
+      },
     ],
   },
 
