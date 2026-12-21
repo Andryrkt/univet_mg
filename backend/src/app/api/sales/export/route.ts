@@ -88,6 +88,7 @@ export async function GET(request: Request) {
         .map(
           (item) =>
             `${item.quantity} ${item.unitLabel} ${item.product.name}` +
+            (item.discountLabel ? ` [${item.discountLabel}]` : "") +
             (item.returnedQuantity > 0 ? ` (${item.returnedQuantity} retourné${item.returnedQuantity > 1 ? "s" : ""})` : ""),
         )
         .join(", ");

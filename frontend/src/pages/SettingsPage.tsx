@@ -5,7 +5,7 @@ import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 import { HelpTooltip } from "../components/ui/HelpTooltip";
 
-const emptyForm = { name: "", tagline: "", address: "", phone: "", email: "", expiryAlertDays: "90", slowMovingDays: "30" };
+const emptyForm = { name: "", tagline: "", address: "", phone: "", email: "", expiryAlertDays: "90", slowMovingDays: "30", sellerMaxDiscountPercent: "10" };
 
 export function SettingsPage() {
   const { settings, refresh } = useSettings();
@@ -23,6 +23,7 @@ export function SettingsPage() {
       email: settings.email ?? "",
       expiryAlertDays: String(settings.expiryAlertDays),
       slowMovingDays: String(settings.slowMovingDays),
+      sellerMaxDiscountPercent: String(settings.sellerMaxDiscountPercent ?? 10),
     });
   }, [settings]);
 
@@ -40,6 +41,7 @@ export function SettingsPage() {
         email: form.email || null,
         expiryAlertDays: Number(form.expiryAlertDays),
         slowMovingDays: Number(form.slowMovingDays),
+        sellerMaxDiscountPercent: Number(form.sellerMaxDiscountPercent),
       });
       await refresh();
       setSuccess(true);
@@ -105,6 +107,21 @@ export function SettingsPage() {
           required
           value={form.slowMovingDays}
           onChange={(e) => setForm({ ...form, slowMovingDays: e.target.value })}
+        />
+        <Input
+          label={
+            <span className="inline-flex items-center gap-1.5">
+              Remise maximale d'un vendeur (%)
+              <HelpTooltip text="Remise manuelle la plus forte qu'un vendeur peut accorder, sur un produit comme sur l'ensemble de la vente. Les admins et modérateurs n'ont pas de limite. Les promotions et la remise fidélité ne sont pas concernées." />
+            </span>
+          }
+          type="number"
+          min="0"
+          max="100"
+          step="1"
+          required
+          value={form.sellerMaxDiscountPercent}
+          onChange={(e) => setForm({ ...form, sellerMaxDiscountPercent: e.target.value })}
         />
         <div className="flex justify-end pt-2">
           <Button type="submit" disabled={saving}>

@@ -7,7 +7,7 @@ export type CartDraft = {
   locationId: string;
   clientId: string;
   animalId: string;
-  cart: { key: string; quantity: number }[];
+  cart: { key: string; quantity: number; discountPercent?: string }[];
   discount: { open: boolean; value: string; mode: "amount" | "percent"; reason: string };
   savedAt: number;
 };

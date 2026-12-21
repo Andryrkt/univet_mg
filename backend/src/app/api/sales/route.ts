@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { Prisma, type PaymentMethod } from "@prisma/client";
+import { Prisma, type PaymentMethod, type SaleDiscountSource } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { saleDetailInclude } from "@/lib/sale-include";
 import { requireRole, ApiError, handleApiError } from "@/lib/api-helpers";
@@ -9,6 +9,8 @@ import { WALK_IN_CLIENT_ID } from "@/lib/walk-in-client";
 import { buildSalesWhere } from "@/lib/sales-filters";
 import { resolveSaleAnimal } from "@/lib/sale-animal";
 import { parseSalePayments } from "@/lib/sale-payments";
+import { loadPricingContext, parseManualPercent, priceLine } from "@/lib/sale-pricing";
+import { parseTzOffset } from "@/lib/local-day";
 import { parsePagination, paginatedResponse } from "@/lib/pagination";
 
 export async function GET(request: Request) {
@@ -54,7 +56,8 @@ export async function GET(request: Request) {
   }
 }
 
-type SaleItemInput = { productId: string; quantity: number; sellUnitId?: string };
+// discountPercent : remise manuelle sur la ligne (plafonnée pour un vendeur).
+type SaleItemInput = { productId: string; quantity: number; sellUnitId?: string; discountPercent?: number };
 
 export async function POST(request: Request) {
   try {
@@ -81,10 +84,20 @@ export async function POST(request: Request) {
         productId: string;
         quantity: number;
         unitLabel: string;
+        listUnitPrice: Prisma.Decimal;
         unitPrice: Prisma.Decimal;
         subtotal: Prisma.Decimal;
+        discountSource: SaleDiscountSource | null;
+        discountLabel: string | null;
         baseQuantity: number;
       }[] = [];
+      // Promotions du jour, fidélité du client, plafond de remise du vendeur.
+      const pricing = await loadPricingContext(tx, {
+        clientId: body.clientId,
+        locationId: body.locationId,
+        tzOffset: parseTzOffset(body.tzOffset === undefined || body.tzOffset === null ? null : String(body.tzOffset)),
+        role: user.role,
+      });
       const stockUpdates: { productId: string; baseQuantity: number }[] = [];
 
       for (const item of items) {
@@ -97,7 +110,7 @@ export async function POST(request: Request) {
         }
 
         let conversionFactor = 1;
-        let unitPrice = product.sellingPrice;
+        let listUnitPrice = product.sellingPrice;
         let unitLabel = product.unit.symbol ?? product.unit.name;
 
         if (item.sellUnitId) {
@@ -106,11 +119,17 @@ export async function POST(request: Request) {
             throw new ApiError(400, `Unité de vente invalide pour "${product.name}"`);
           }
           conversionFactor = sellUnit.conversionFactor;
-          unitPrice = sellUnit.sellingPrice;
+          listUnitPrice = sellUnit.sellingPrice;
           unitLabel = sellUnit.unit.symbol ?? sellUnit.unit.name;
         }
 
         const baseQuantity = item.quantity * conversionFactor;
+        const { unitPrice, discountSource, discountLabel } = priceLine(pricing, {
+          productId: item.productId,
+          sellUnitId: item.sellUnitId ?? null,
+          listUnitPrice,
+          manualPercent: parseManualPercent(pricing, item.discountPercent, `« ${product.name} »`),
+        });
 
         const stock = await tx.productStock.findUnique({
           where: { productId_locationId: { productId: item.productId, locationId: body.locationId } },
@@ -133,8 +152,11 @@ export async function POST(request: Request) {
           productId: item.productId,
           quantity: item.quantity,
           unitLabel,
+          listUnitPrice,
           unitPrice,
           subtotal,
+          discountSource,
+          discountLabel,
           baseQuantity,
         });
         stockUpdates.push({ productId: item.productId, baseQuantity });
@@ -150,6 +172,9 @@ export async function POST(request: Request) {
       const discountAmount = new Prisma.Decimal(rawDiscount).toDecimalPlaces(2);
       if (discountAmount.greaterThan(itemsTotal)) {
         throw new ApiError(400, `La remise ne peut pas dépasser le montant des produits (${itemsTotal.toString()} Ar)`);
+      }
+      if (user.role === "SELLER" && discountAmount.greaterThan(itemsTotal.mul(pricing.sellerMaxDiscountPercent).div(100).toDecimalPlaces(0))) {
+        throw new ApiError(403, `Un vendeur peut accorder au plus ${pricing.sellerMaxDiscountPercent} % de remise sur la vente`);
       }
       const discountReason =
         discountAmount.greaterThan(0) && typeof body.discountReason === "string" && body.discountReason.trim() ? body.discountReason.trim() : null;

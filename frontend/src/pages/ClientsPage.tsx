@@ -100,6 +100,11 @@ export function ClientsPage() {
                     <Link to={`/clients/${c.id}`} className="font-medium text-slate-900 dark:text-slate-100 hover:underline">
                       {c.name}
                     </Link>
+                    {Number(c.loyaltyPercent ?? 0) > 0 && (
+                      <span className="ml-2 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-700 dark:bg-sky-500/10 dark:text-sky-300">
+                        Fidèle {Number(c.loyaltyPercent)} %
+                      </span>
+                    )}
                     {isWalkInClient(c.id) && (
                       <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-400">
                         ventes sans fiche

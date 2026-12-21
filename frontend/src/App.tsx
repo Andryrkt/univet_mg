@@ -17,6 +17,7 @@ import { ClientsPage } from "./pages/ClientsPage";
 import { ClientDetailPage } from "./pages/ClientDetailPage";
 import { SalesPage } from "./pages/SalesPage";
 import { SalesHistoryPage } from "./pages/SalesHistoryPage";
+import { PromotionsPage } from "./pages/PromotionsPage";
 import { StockMovementsPage } from "./pages/StockMovementsPage";
 import { UsersPage } from "./pages/UsersPage";
 import { ConnectionsPage } from "./pages/ConnectionsPage";
@@ -118,6 +119,14 @@ function App() {
         <Route path="/ventes" element={<SalesPage />} />
         <Route path="/historique-ventes" element={<SalesHistoryPage />} />
         <Route path="/caisse" element={<CashSessionPage />} />
+        <Route
+          path="/promotions"
+          element={
+            <ProtectedRoute roles={["ADMIN", "MODERATOR"]}>
+              <PromotionsPage />
+            </ProtectedRoute>
+          }
+        />
         <Route path="/depenses" element={<ExpensesPage />} />
         <Route
           path="/categories-depenses"

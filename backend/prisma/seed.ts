@@ -217,6 +217,7 @@ async function seedSampleData(adminId: string) {
           productId: l.product.id,
           quantity: l.quantity,
           unitLabel: l.unitLabel,
+          listUnitPrice: l.product.sellingPrice,
           unitPrice: l.product.sellingPrice,
           subtotal: Number(l.product.sellingPrice) * l.quantity,
           // Lignes d'exemple vendues dans l'unité de stock du produit.

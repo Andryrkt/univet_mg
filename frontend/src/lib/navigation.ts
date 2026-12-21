@@ -62,6 +62,7 @@ export const navGroups: NavGroup[] = [
       { to: "/historique-ventes", label: "Historique des ventes", icon: ClockIcon },
       { to: "/caisse", label: "Caisse", icon: CoinsIcon },
       { to: "/clients", label: "Clients", icon: UsersIcon },
+      { to: "/promotions", label: "Promotions", icon: TagIcon, roles: ["ADMIN", "MODERATOR"] },
     ],
   },
   {

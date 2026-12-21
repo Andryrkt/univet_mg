@@ -11,6 +11,7 @@ const defaultSettings: ClinicSettings = {
   email: null,
   expiryAlertDays: 90,
   slowMovingDays: 30,
+  sellerMaxDiscountPercent: 10,
   updatedAt: "",
 };
 
