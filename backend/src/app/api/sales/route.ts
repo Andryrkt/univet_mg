@@ -9,6 +9,7 @@ import { buildSalesWhere } from "@/lib/sales-filters";
 import { resolveSaleAnimal } from "@/lib/sale-animal";
 import { parseSalePayments } from "@/lib/sale-payments";
 import { loadPricingContext } from "@/lib/sale-pricing";
+import { createCareRecordsForSale } from "@/lib/care-records";
 import { applySaleStock, buildSaleLines, validateSaleLines, type SaleLineInput } from "@/lib/sale-lines";
 import { parseTzOffset } from "@/lib/local-day";
 import { parsePagination, paginatedResponse } from "@/lib/pagination";
@@ -157,6 +158,8 @@ export async function POST(request: Request) {
       });
 
       await applySaleStock(tx, stockUpdates, { saleId: createdSale.id, locationId: body.locationId, userId: user.sub });
+      // Soins vendus pour l'animal choisi : ajoutés à son historique de soins.
+      await createCareRecordsForSale(tx, createdSale.id, user.sub);
 
       return createdSale;
     }, { timeout: 15000 });

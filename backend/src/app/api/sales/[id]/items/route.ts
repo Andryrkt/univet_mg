@@ -6,6 +6,7 @@ import { requireRole, ApiError, handleApiError } from "@/lib/api-helpers";
 import { requireOpenCashSession } from "@/lib/open-cash-session";
 import { WALK_IN_CLIENT_ID } from "@/lib/walk-in-client";
 import { loadPricingContext } from "@/lib/sale-pricing";
+import { createCareRecordsForSale } from "@/lib/care-records";
 import { applySaleStock, buildSaleLines, validateSaleLines, type SaleLineInput } from "@/lib/sale-lines";
 import { parseTzOffset } from "@/lib/local-day";
 
@@ -93,6 +94,8 @@ export async function POST(request: Request, { params }: { params: { id: string 
       });
 
       await applySaleStock(tx, stockUpdates, { saleId: updatedSale.id, locationId: existingSale.locationId, userId: user.sub });
+      // Soins ajoutés pour l'animal de la vente : ajoutés à son historique de soins.
+      await createCareRecordsForSale(tx, updatedSale.id, user.sub);
 
       return updatedSale;
     }, { timeout: 15000 });

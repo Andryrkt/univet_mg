@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { saleDetailInclude } from "@/lib/sale-include";
 import { requireRole, ApiError, handleApiError } from "@/lib/api-helpers";
 import { cancelSaleStock } from "@/lib/sale-stock";
+import { removeEmptyCareRecordsOfSale } from "@/lib/care-records";
 
 export async function POST(request: Request, { params }: { params: { id: string } }) {
   try {
@@ -20,6 +21,8 @@ export async function POST(request: Request, { params }: { params: { id: string 
 
       // Stock remis, retours partiels déjà faits déduits.
       await cancelSaleStock(tx, { saleId: existing.id, userId: user.sub });
+      // Fiches de soin restées vides retirées de l'historique de l'animal.
+      await removeEmptyCareRecordsOfSale(tx, existing.id);
 
       return tx.sale.update({
         where: { id: params.id },

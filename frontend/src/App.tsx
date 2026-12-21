@@ -23,6 +23,7 @@ import { SalesPage } from "./pages/SalesPage";
 import { SalesHistoryPage } from "./pages/SalesHistoryPage";
 import { PromotionsPage } from "./pages/PromotionsPage";
 import { ServicesPage } from "./pages/ServicesPage";
+import { AnimalDetailPage } from "./pages/AnimalDetailPage";
 import { StockMovementsPage } from "./pages/StockMovementsPage";
 import { UsersPage } from "./pages/UsersPage";
 import { ConnectionsPage } from "./pages/ConnectionsPage";
@@ -124,6 +125,7 @@ function App() {
         />
         <Route path="/clients" element={<ClientsPage />} />
         <Route path="/clients/:id" element={<ClientDetailPage />} />
+        <Route path="/animaux/:id" element={<AnimalDetailPage />} />
         <Route path="/soins" element={<ServicesPage />} />
         <Route path="/ventes" element={<SalesPage />} />
         <Route path="/historique-ventes" element={<SalesHistoryPage />} />

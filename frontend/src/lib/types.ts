@@ -168,6 +168,43 @@ export type Animal = {
 
 export type SaleAnimal = { id: string; name: string; species: string };
 
+// Fiche de l'historique de soins d'un animal : soin vendu pour lui (saleItem)
+// ou fiche saisie à la main. Décimaux renvoyés en texte.
+export type CareRecord = {
+  id: string;
+  animalId: string;
+  date: string;
+  serviceId: string | null;
+  service: { id: string; name: string; category: string | null } | null;
+  saleItemId: string | null;
+  saleItem: { id: string; quantity: number; unitLabel: string; sale: { id: string; cancelledAt: string | null } } | null;
+  title: string | null;
+  performedById: string | null;
+  performedBy: { id: string; name: string } | null;
+  weightKg: string | null;
+  temperature: string | null;
+  reason: string | null;
+  diagnosis: string | null;
+  treatment: string | null;
+  notes: string | null;
+  createdById: string;
+  createdBy: { id: string; name: string };
+  createdAt: string;
+};
+
+// GET /animals/:id : fiche, propriétaire, soins et achats faits pour l'animal.
+export type AnimalDetail = Animal & {
+  client: { id: string; name: string; phone: string };
+  careRecords: CareRecord[];
+  sales: {
+    id: string;
+    createdAt: string;
+    totalAmount: string;
+    cancelledAt: string | null;
+    items: { id: string; quantity: number; unitLabel: string; subtotal: string; product: { name: string } | null; service: { name: string } | null }[];
+  }[];
+};
+
 export type Client = {
   id: string;
   name: string;
