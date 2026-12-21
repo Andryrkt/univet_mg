@@ -126,12 +126,12 @@ export const guides: Guide[] = [
       {
         target: "dashboard-low-stock",
         title: "Alertes de stock bas",
-        text: "Produits dont le stock vendable (lots périmés non comptés) est passé sous leur seuil d'alerte, par emplacement, ainsi que les produits encore jamais entrés en stock. Pensez à passer une commande fournisseur ou à faire un transfert.",
+        text: "Produits dont le stock vendable (lots périmés non comptés) est passé sous leur seuil d'alerte, par emplacement, ainsi que les produits encore jamais entrés en stock. Pensez à passer une commande fournisseur ou à faire un transfert. Cliquez sur une ligne pour ouvrir le produit (et « Ajuster le stock » à cet emplacement pour Admin et Modérateur).",
       },
       {
         target: "dashboard-expiring",
         title: "Produits qui périment bientôt",
-        text: "Lots dont la date de péremption approche. Le nombre de jours d'alerte se règle dans Paramètres. En rouge : lots déjà périmés, non vendables, à retirer du stock depuis « Produits ».",
+        text: "Lots dont la date de péremption approche. Le nombre de jours d'alerte se règle dans Paramètres. En rouge : lots déjà périmés, non vendables. Cliquez sur un lot pour ouvrir directement « Ajuster le stock » du produit à cet emplacement, et le retirer ou corriger sa date.",
       },
       {
         target: "dashboard-slow",
