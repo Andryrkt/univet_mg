@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { isWalkInClient, walkInFirst } from "../lib/clients";
+import { clientMatches, findClientWithPhone } from "../lib/search";
 import { api, ApiError } from "../lib/api";
 import type { Client } from "../lib/types";
 import { Button } from "../components/ui/Button";
@@ -53,12 +54,9 @@ export function ClientsPage() {
     }
   }
 
-  const filteredClients = search
-    ? clients.filter((c) => {
-        const q = search.toLowerCase();
-        return c.name.toLowerCase().includes(q) || c.phone.toLowerCase().includes(q) || (c.email ?? "").toLowerCase().includes(q);
-      })
-    : clients;
+  // Nom ou e-mail sans accents ni majuscules, téléphone quel que soit le format.
+  const filteredClients = search ? clients.filter((c) => clientMatches(c, search)) : clients;
+  const duplicateClient = modalOpen ? findClientWithPhone(clients.filter((c) => !isWalkInClient(c.id)), form.phone) : undefined;
 
   const { page, setPage, total, totalPages, pageItems: pagedClients } = useClientPagination(filteredClients, search);
 
@@ -74,7 +72,7 @@ export function ClientsPage() {
         </Button>
       </div>
 
-      <SearchInput value={search} onChange={setSearch} className="max-w-sm" />
+      <SearchInput value={search} onChange={setSearch} placeholder="Nom, téléphone ou e-mail…" className="max-w-sm" />
 
       {error && <p className="rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
 
@@ -128,6 +126,15 @@ export function ClientsPage() {
             value={form.phone}
             onChange={(e) => setForm({ ...form, phone: e.target.value })}
           />
+          {duplicateClient && (
+            <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+              Ce numéro est déjà celui de{" "}
+              <Link to={`/clients/${duplicateClient.id}`} className="font-medium underline hover:no-underline">
+                {duplicateClient.name}
+              </Link>
+              . Vérifiez qu'il ne s'agit pas du même client.
+            </p>
+          )}
           <Input
             label="Email"
             type="email"
