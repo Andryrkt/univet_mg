@@ -67,6 +67,7 @@ type DashboardData = {
   lowStock: {
     productId: string;
     productName: string;
+    locationId: string | null;
     locationName: string | null;
     quantity: number;
     expiredQuantity: number;
@@ -76,6 +77,7 @@ type DashboardData = {
     batchId: string;
     productId: string;
     productName: string;
+    locationId: string;
     locationName: string;
     quantity: number;
     expiryDate: string;
@@ -84,6 +86,20 @@ type DashboardData = {
   slowMoving: { productId: string; productName: string; lastSaleDate: string | null }[];
   settings: { expiryAlertDays: number; slowMovingDays: number };
 };
+
+const alertRowClass =
+  "-mx-2 flex items-center justify-between gap-3 rounded px-2 py-2 text-sm transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50";
+
+// Lien vers la page Produits : met le produit en évidence et, si `locationId`
+// est donné, ouvre « Ajuster le stock » à cet emplacement (Admin/Modérateur).
+function productLink(productId: string, locationId?: string | null): string {
+  const params = new URLSearchParams({ produit: productId });
+  if (locationId !== undefined) {
+    params.set("ajuster", "1");
+    if (locationId) params.set("emplacement", locationId);
+  }
+  return `/produits?${params.toString()}`;
+}
 
 export function DashboardPage() {
   const [data, setData] = useState<DashboardData | null>(null);
@@ -266,23 +282,26 @@ export function DashboardPage() {
       </div>
 
       <div data-tour="dashboard-low-stock" className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
-        <h2 className="mb-3 font-semibold text-slate-900 dark:text-slate-100">Alertes de stock bas</h2>
+        <h2 className="font-semibold text-slate-900 dark:text-slate-100">Alertes de stock bas</h2>
+        <p className="mb-2 text-xs text-slate-400 dark:text-slate-500">Cliquez sur une ligne pour ouvrir le produit.</p>
         {lowStock.length === 0 ? (
           <p className="text-sm text-slate-400 dark:text-slate-500">Aucune alerte, tous les stocks vendables sont au-dessus du seuil.</p>
         ) : (
           <ul className="divide-y divide-slate-100 dark:divide-slate-800">
             {lowStock.map((a) => (
-              <li key={`${a.productId}-${a.locationName ?? "aucun"}`} className="flex items-center justify-between py-2 text-sm">
-                <span className="text-slate-700 dark:text-slate-300">
-                  {a.productName}{" "}
-                  <span className="text-slate-400 dark:text-slate-500">— {a.locationName ?? "jamais entré en stock"}</span>
-                  {a.expiredQuantity > 0 && (
-                    <span className="text-red-500 dark:text-red-400"> · {a.expiredQuantity} périmé(s) non compté(s)</span>
-                  )}
-                </span>
-                <span className="font-medium text-red-600 dark:text-red-400">
-                  {a.quantity} / seuil {a.alertThreshold}
-                </span>
+              <li key={`${a.productId}-${a.locationId ?? "aucun"}`}>
+                <Link to={productLink(a.productId, a.locationId)} className={alertRowClass}>
+                  <span className="text-slate-700 dark:text-slate-300">
+                    {a.productName}{" "}
+                    <span className="text-slate-400 dark:text-slate-500">— {a.locationName ?? "jamais entré en stock"}</span>
+                    {a.expiredQuantity > 0 && (
+                      <span className="text-red-500 dark:text-red-400"> · {a.expiredQuantity} périmé(s) non compté(s)</span>
+                    )}
+                  </span>
+                  <span className="shrink-0 font-medium text-red-600 dark:text-red-400">
+                    {a.quantity} / seuil {a.alertThreshold}
+                  </span>
+                </Link>
               </li>
             ))}
           </ul>
@@ -290,7 +309,10 @@ export function DashboardPage() {
       </div>
 
       <div data-tour="dashboard-expiring" className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
-        <h2 className="mb-3 font-semibold text-slate-900 dark:text-slate-100">Produits qui périment bientôt</h2>
+        <h2 className="font-semibold text-slate-900 dark:text-slate-100">Produits qui périment bientôt</h2>
+        <p className="mb-2 text-xs text-slate-400 dark:text-slate-500">
+          Cliquez sur un lot pour ouvrir son stock : retirer un lot périmé ou corriger sa date.
+        </p>
         {expiring.length === 0 ? (
           <p className="text-sm text-slate-400 dark:text-slate-500">
             Aucun lot ne périme dans les {settings.expiryAlertDays} prochains jours.
@@ -298,16 +320,18 @@ export function DashboardPage() {
         ) : (
           <ul className="divide-y divide-slate-100 dark:divide-slate-800">
             {expiring.map((b) => (
-              <li key={b.batchId} className="flex items-center justify-between py-2 text-sm">
-                <span className="text-slate-700 dark:text-slate-300">
-                  {b.productName} <span className="text-slate-400 dark:text-slate-500">— {b.locationName}</span>
-                  <span className="text-slate-400 dark:text-slate-500"> · {b.quantity} unité(s)</span>
-                </span>
-                <span className={`font-medium ${b.daysLeft < 0 ? "text-red-600 dark:text-red-400" : "text-amber-600 dark:text-amber-400"}`}>
-                  {formatExpiryDate(b.expiryDate)}
-                  {" — "}
-                  {b.daysLeft < 0 ? `périmé depuis ${Math.abs(b.daysLeft)} j` : `dans ${b.daysLeft} j`}
-                </span>
+              <li key={b.batchId}>
+                <Link to={productLink(b.productId, b.locationId)} className={alertRowClass}>
+                  <span className="text-slate-700 dark:text-slate-300">
+                    {b.productName} <span className="text-slate-400 dark:text-slate-500">— {b.locationName}</span>
+                    <span className="text-slate-400 dark:text-slate-500"> · {b.quantity} unité(s)</span>
+                  </span>
+                  <span className={`shrink-0 font-medium ${b.daysLeft < 0 ? "text-red-600 dark:text-red-400" : "text-amber-600 dark:text-amber-400"}`}>
+                    {formatExpiryDate(b.expiryDate)}
+                    {" — "}
+                    {b.daysLeft < 0 ? `périmé depuis ${Math.abs(b.daysLeft)} j` : `dans ${b.daysLeft} j`}
+                  </span>
+                </Link>
               </li>
             ))}
           </ul>
@@ -315,7 +339,8 @@ export function DashboardPage() {
       </div>
 
       <div data-tour="dashboard-slow" className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
-        <h2 className="mb-3 font-semibold text-slate-900 dark:text-slate-100">Produits peu vendus</h2>
+        <h2 className="font-semibold text-slate-900 dark:text-slate-100">Produits peu vendus</h2>
+        <p className="mb-2 text-xs text-slate-400 dark:text-slate-500">Cliquez sur une ligne pour ouvrir le produit.</p>
         {slowMoving.length === 0 ? (
           <p className="text-sm text-slate-400 dark:text-slate-500">
             Tous les produits actifs se sont vendus au moins une fois dans les {settings.slowMovingDays} derniers jours.
@@ -323,11 +348,13 @@ export function DashboardPage() {
         ) : (
           <ul className="divide-y divide-slate-100 dark:divide-slate-800">
             {slowMoving.map((p) => (
-              <li key={p.productId} className="flex items-center justify-between py-2 text-sm">
-                <span className="text-slate-700 dark:text-slate-300">{p.productName}</span>
-                <span className="font-medium text-slate-500 dark:text-slate-400">
-                  {p.lastSaleDate ? `Dernière vente le ${new Date(p.lastSaleDate).toLocaleDateString()}` : "Jamais vendu"}
-                </span>
+              <li key={p.productId}>
+                <Link to={productLink(p.productId)} className={alertRowClass}>
+                  <span className="text-slate-700 dark:text-slate-300">{p.productName}</span>
+                  <span className="shrink-0 font-medium text-slate-500 dark:text-slate-400">
+                    {p.lastSaleDate ? `Dernière vente le ${new Date(p.lastSaleDate).toLocaleDateString()}` : "Jamais vendu"}
+                  </span>
+                </Link>
               </li>
             ))}
           </ul>

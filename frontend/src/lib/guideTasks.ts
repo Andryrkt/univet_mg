@@ -45,6 +45,7 @@ export const guideTasks: GuideTask[] = [
       "« Bénéfice du jour » (Admin et Modérateur seulement) = ventes du jour − coût d'achat des produits vendus − dépenses du jour. Le coût est calculé avec le prix d'achat actuel de chaque produit : tenez les prix d'achat à jour. Un produit vendu sans prix d'achat est signalé, car il fausse le bénéfice.",
       "La courbe des ventes montre le chiffre d'affaires jour par jour sur 7 ou 30 jours, et compare le total à la période précédente de même durée (ex. « +12 % par rapport aux 7 jours précédents »).",
       "« Produits les plus vendus » classe les 5 produits qui ont rapporté le plus sur 7 ou 30 jours. La quantité est donnée en unité de stock : 2 boîtes de 10 comprimés comptent pour 20 comprimés.",
+      "Les alertes du tableau de bord sont cliquables : un clic ouvre le produit concerné dans « Produits ». Pour un lot qui périme ou un stock bas, la fenêtre « Ajuster le stock » s'ouvre directement à l'emplacement concerné (Admin et Modérateur).",
       "Le tableau de bord montre aussi l'état des caisses (ouverte ou fermée, espèces attendues) et les créances clients (total restant dû, ventes impayées les plus anciennes, cliquables).",
     ],
   },

@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import type { Product, Category, Unit, Location } from "../lib/types";
@@ -62,6 +63,9 @@ export function ProductsPage() {
   const [form, setForm] = useState<FormState>(emptyForm);
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  // Produit mis en évidence après un lien depuis le tableau de bord.
+  const [highlightId, setHighlightId] = useState<string | null>(null);
 
   const [adjustTarget, setAdjustTarget] = useState<Product | null>(null);
   const [adjustForm, setAdjustForm] = useState(emptyAdjustForm);
@@ -202,6 +206,32 @@ export function ProductsPage() {
       setError(e instanceof ApiError ? e.message : "Erreur");
     }
   }
+
+  // Lien depuis le tableau de bord : ?produit=<id> filtre la liste sur ce
+  // produit et le met en évidence ; &ajuster=1&emplacement=<id> ouvre en plus
+  // « Ajuster le stock » à cet emplacement (Admin/Modérateur). Les paramètres
+  // sont retirés de l'adresse une fois traités.
+  useEffect(() => {
+    if (loading) return;
+    const productId = searchParams.get("produit");
+    if (!productId) return;
+    const product = products.find((p) => p.id === productId);
+    if (product) {
+      setSearch(product.name);
+      setHighlightId(product.id);
+      if (searchParams.get("ajuster") === "1" && canWrite) {
+        const locationId = searchParams.get("emplacement");
+        setAdjustTarget(product);
+        setAdjustForm({
+          ...emptyAdjustForm,
+          locationId: locationId && locations.some((l) => l.id === locationId) ? locationId : (locations[0]?.id ?? ""),
+        });
+        setAdjustIsFirstStock(false);
+        setBatchEdit(null);
+      }
+    }
+    setSearchParams({}, { replace: true });
+  }, [loading, products, locations, searchParams, setSearchParams, canWrite]);
 
   function openAdjust(product: Product) {
     setAdjustTarget(product);
@@ -379,7 +409,12 @@ export function ProductsPage() {
               </tr>
             )}
             {pagedProducts.map((p) => (
-              <tr key={p.id} className={`transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50 ${!p.isActive ? "opacity-40" : ""}`}>
+              <tr
+                key={p.id}
+                className={`transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50 ${!p.isActive ? "opacity-40" : ""} ${
+                  p.id === highlightId ? "bg-blue-50 dark:bg-blue-500/10" : ""
+                }`}
+              >
                 <td className="px-4 py-2 text-slate-700 dark:text-slate-300">
                   {p.name}
                   {p.sku ? <span className="ml-1 text-xs text-slate-400 dark:text-slate-500">({p.sku})</span> : null}

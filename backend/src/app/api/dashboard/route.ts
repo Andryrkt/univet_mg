@@ -10,6 +10,7 @@ const SETTINGS_ID = "singleton";
 type LowStockAlert = {
   productId: string;
   productName: string;
+  locationId: string | null;
   locationName: string | null;
   quantity: number;
   expiredQuantity: number;
@@ -185,7 +186,7 @@ export async function GET(request: Request) {
     // encore jamais entré en stock est signalé une fois, sans emplacement.
     const lowStock = products.flatMap((p): LowStockAlert[] => {
       if (p.stocks.length === 0) {
-        return [{ productId: p.id, productName: p.name, locationName: null, quantity: 0, expiredQuantity: 0, alertThreshold: p.alertThreshold }];
+        return [{ productId: p.id, productName: p.name, locationId: null, locationName: null, quantity: 0, expiredQuantity: 0, alertThreshold: p.alertThreshold }];
       }
       return p.stocks
         .map((s) => {
@@ -195,6 +196,7 @@ export async function GET(request: Request) {
           return {
             productId: p.id,
             productName: p.name,
+            locationId: s.locationId,
             locationName: s.location.name,
             quantity: Math.max(s.quantity - expiredQuantity, 0),
             expiredQuantity,
@@ -210,6 +212,7 @@ export async function GET(request: Request) {
           batchId: b.id,
           productId: p.id,
           productName: p.name,
+          locationId: b.locationId,
           locationName: b.location.name,
           quantity: b.quantityRemaining,
           expiryDate: b.expiryDate!.toISOString(),
