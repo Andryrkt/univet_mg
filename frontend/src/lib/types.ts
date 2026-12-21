@@ -51,6 +51,10 @@ export type Expense = {
   cancelledAt: string | null;
   cancelledBy: { id: string; name: string } | null;
   cancelReason: string | null;
+  // Bénéficiaire : fournisseur enregistré ou nom libre.
+  supplierId: string | null;
+  supplier: { id: string; name: string } | null;
+  payeeName: string | null;
   // Justificatif : numéro de pièce et fichier joint (receiptName vide = aucun).
   receiptNumber: string | null;
   receiptName: string | null;

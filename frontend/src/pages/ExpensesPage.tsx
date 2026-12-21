@@ -37,7 +37,16 @@ const emptyForm = {
   method: "CASH" as "CASH" | "OTHER",
   note: "",
   receiptNumber: "",
+  // Bénéficiaire : "" (aucun), "s:<id fournisseur>" ou "t:<nom libre>".
+  payee: "",
 };
+
+type Payees = { suppliers: { id: string; name: string }[]; names: string[] };
+
+// Nom affiché du bénéficiaire d'une dépense.
+function payeeLabel(e: Expense): string | null {
+  return e.supplier?.name ?? e.payeeName;
+}
 
 export function ExpensesPage() {
   const { user } = useAuth();
@@ -56,6 +65,7 @@ export function ExpensesPage() {
   const [receiptInputKey, setReceiptInputKey] = useState(0);
   const [receiptTarget, setReceiptTarget] = useState<Expense | null>(null);
   const [receiptFilter, setReceiptFilter] = useState<"" | "with" | "without">("");
+  const [payees, setPayees] = useState<Payees>({ suppliers: [], names: [] });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -135,6 +145,32 @@ export function ExpensesPage() {
     setTotals(data.totals ?? null);
   }
 
+  function loadPayees() {
+    api
+      .get<Payees>("/expenses/payees")
+      .then((p) =>
+        // Garde un nom libre saisi mais pas encore enregistré.
+        setPayees((prev) => ({ suppliers: p.suppliers, names: Array.from(new Set([...p.names, ...prev.names])) }))
+      )
+      .catch(() => undefined);
+  }
+
+  // Nom tapé dans « Bénéficiaire » : fournisseur ou nom libre existant (sans
+  // tenir compte de la casse), sinon nouveau nom libre.
+  function handleCreatePayee(raw: string) {
+    const name = raw.trim().replace(/\s+/g, " ");
+    if (!name) return;
+    const key = name.toLocaleLowerCase("fr");
+    const supplier = payees.suppliers.find((s) => s.name.toLocaleLowerCase("fr") === key);
+    if (supplier) {
+      setForm((f) => ({ ...f, payee: `s:${supplier.id}` }));
+      return;
+    }
+    const existing = payees.names.find((n) => n.toLocaleLowerCase("fr") === key);
+    if (!existing) setPayees((p) => ({ ...p, names: [...p.names, name].sort((a, b) => a.localeCompare(b, "fr")) }));
+    setForm((f) => ({ ...f, payee: `t:${existing ?? name}` }));
+  }
+
   function loadAuthors() {
     api
       .get<{ id: string; name: string }[]>("/expenses/authors")
@@ -163,6 +199,7 @@ export function ExpensesPage() {
   useEffect(() => {
     load();
     loadAuthors();
+    loadPayees();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -297,6 +334,8 @@ export function ExpensesPage() {
         method: form.method,
         note: form.note || null,
         receiptNumber: form.receiptNumber || null,
+        supplierId: form.payee.startsWith("s:") ? form.payee.slice(2) : null,
+        payeeName: form.payee.startsWith("t:") ? form.payee.slice(2) : null,
       });
       if (file) {
         const upload = new FormData();
@@ -316,6 +355,7 @@ export function ExpensesPage() {
       setReceiptInputKey((k) => k + 1);
       setPage(1);
       loadAuthors();
+      loadPayees();
       await loadExpenses();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Erreur d'enregistrement");
@@ -437,6 +477,31 @@ export function ExpensesPage() {
             </Link>
           </div>
         )}
+        <Select
+          label={
+            <span className="inline-flex items-center gap-1.5">
+              Bénéficiaire (optionnel)
+              <HelpTooltip text="À qui l'argent a été versé : choisissez un fournisseur, ou tapez un nom (propriétaire des locaux, JIRAMA, prestataire…) puis « Utiliser ». Les noms déjà utilisés sont proposés pour garder la même orthographe." />
+            </span>
+          }
+          value={form.payee}
+          onChange={(e) => setForm({ ...form, payee: e.target.value })}
+          onCreate={handleCreatePayee}
+          createLabel={(q) => `Utiliser « ${q} » (nom libre)`}
+          placeholder="Fournisseur ou nom…"
+        >
+          <option value="">Aucun</option>
+          {payees.suppliers.map((s) => (
+            <option key={`s:${s.id}`} value={`s:${s.id}`}>
+              {s.name} — fournisseur
+            </option>
+          ))}
+          {payees.names.map((n) => (
+            <option key={`t:${n}`} value={`t:${n}`}>
+              {n}
+            </option>
+          ))}
+        </Select>
         <Input
           label="Note (optionnel)"
           className="sm:col-span-2"
@@ -477,7 +542,7 @@ export function ExpensesPage() {
       </form>
 
       <div data-tour="expense-filters" className="flex flex-wrap items-end gap-3">
-        <SearchInput value={search} onChange={setSearch} placeholder="Rechercher par catégorie, emplacement, note, n° de pièce…" className="max-w-sm" />
+        <SearchInput value={search} onChange={setSearch} placeholder="Rechercher par catégorie, bénéficiaire, note, n° de pièce…" className="max-w-sm" />
         <Input
           label={
             <span className="inline-flex items-center gap-1.5">
@@ -582,6 +647,7 @@ export function ExpensesPage() {
             <tr>
               <th className="px-4 py-2 text-left font-medium text-slate-600 dark:text-slate-400">Date</th>
               <th className="px-4 py-2 text-left font-medium text-slate-600 dark:text-slate-400">Catégorie</th>
+              <th className="px-4 py-2 text-left font-medium text-slate-600 dark:text-slate-400">Bénéficiaire</th>
               <th className="px-4 py-2 text-left font-medium text-slate-600 dark:text-slate-400">Emplacement</th>
               <th className="px-4 py-2 text-left font-medium text-slate-600 dark:text-slate-400">Mode</th>
               <th className="px-4 py-2 text-left font-medium text-slate-600 dark:text-slate-400">Note</th>
@@ -594,7 +660,7 @@ export function ExpensesPage() {
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {expenses.length === 0 ? (
               <tr>
-                <td colSpan={9} className="px-4 py-6 text-center text-slate-400 dark:text-slate-500">
+                <td colSpan={10} className="px-4 py-6 text-center text-slate-400 dark:text-slate-500">
                   {hasFilters ? "Aucune dépense ne correspond aux filtres" : "Aucune dépense. Utilisez le formulaire ci-dessus pour en enregistrer une."}
                 </td>
               </tr>
@@ -618,6 +684,9 @@ export function ExpensesPage() {
                     )}
                   </td>
                   <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{e.category.name}</td>
+                  <td className="px-4 py-2 text-slate-700 dark:text-slate-300" title={e.supplier ? "Fournisseur" : undefined}>
+                    {payeeLabel(e) ?? "—"}
+                  </td>
                   <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{e.location.name}</td>
                   <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{e.method === "CASH" ? "Espèces" : "Autre"}</td>
                   <td className="px-4 py-2 text-slate-700 dark:text-slate-300">

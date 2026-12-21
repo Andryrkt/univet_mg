@@ -631,7 +631,7 @@ export const guides: Guide[] = [
       {
         target: "expense-form",
         title: "Nouvelle dépense",
-        text: "Catégorie, emplacement, montant, mode de paiement et note éventuelle. Une dépense en espèces sort du tiroir : la caisse de l'emplacement doit être ouverte, le formulaire affiche les espèces disponibles et refuse un montant supérieur. Sinon, choisissez « Autre ».",
+        text: "Catégorie, emplacement, montant, mode de paiement, bénéficiaire (un fournisseur ou un nom libre : propriétaire, JIRAMA, prestataire…) et note éventuelle. Une dépense en espèces sort du tiroir : la caisse de l'emplacement doit être ouverte, le formulaire affiche les espèces disponibles et refuse un montant supérieur. Sinon, choisissez « Autre ».",
       },
       {
         target: "expense-receipt",
@@ -641,7 +641,7 @@ export const guides: Guide[] = [
       {
         target: "expense-filters",
         title: "Rechercher et filtrer",
-        text: "Recherche par catégorie, emplacement, note, auteur ou n° de pièce, et filtres par période (date de la dépense), catégorie, emplacement, mode de paiement, auteur et justificatif (avec ou sans fichier joint). « Réinitialiser les filtres » efface tout.",
+        text: "Recherche par catégorie, bénéficiaire, emplacement, note, auteur ou n° de pièce, et filtres par période (date de la dépense), catégorie, emplacement, mode de paiement, auteur et justificatif (avec ou sans fichier joint). « Réinitialiser les filtres » efface tout.",
       },
       {
         target: "expense-totals",
