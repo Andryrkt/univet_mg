@@ -22,7 +22,7 @@ export const guideTasks: GuideTask[] = [
     id: "impayes",
     title: "Gérer les impayés et les ventes à crédit",
     content: [
-      "Dans « Historique des ventes », les ventes non entièrement payées affichent un badge Partiel ou Impayé.",
+      "Dans « Historique des ventes », les ventes non entièrement payées affichent un badge Partiel ou Impayé. Le filtre « Statut → Avec reste dû » ne montre qu'elles ; le lien « Voir toutes » de l'encadré « Créances clients » du tableau de bord y mène directement.",
       "Cliquez sur la vente pour l'ouvrir : un formulaire « Enregistrer un paiement » permet d'ajouter l'argent reçu quand le client revient payer, avec le mode de paiement (espèces ou autre).",
       "Le même écran permet d'ajouter des produits à une vente déjà validée si le client en veut d'autres pendant qu'il est encore au comptoir.",
     ],

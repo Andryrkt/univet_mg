@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../lib/api";
-import type { Paginated, Product, Sale } from "../lib/types";
+import type { Location, Paginated, Product, Sale } from "../lib/types";
 import { Modal } from "../components/ui/Modal";
 import { Input } from "../components/ui/Input";
 import { AmountInput } from "../components/ui/AmountInput";
@@ -30,6 +30,18 @@ const statusClass: Record<Sale["paymentStatus"], string> = {
   UNPAID: "bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-300",
 };
 
+const filterSelectClass =
+  "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-900 focus:border-slate-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100";
+
+const STATUS_FILTERS = [
+  { value: "", label: "Tous les statuts" },
+  { value: "DUE", label: "Avec reste dû (partielles et impayées)" },
+  { value: "PAID", label: "Payées" },
+  { value: "PARTIAL", label: "Partielles" },
+  { value: "UNPAID", label: "Impayées" },
+  { value: "CANCELLED", label: "Annulées" },
+];
+
 export function SalesHistoryPage() {
   const { user } = useAuth();
   const canManage = user?.role === "ADMIN" || user?.role === "MODERATOR";
@@ -43,6 +55,15 @@ export function SalesHistoryPage() {
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
+  // ?statut=DUE (lien « Créances clients » du tableau de bord) préremplit le filtre.
+  const [statusFilter, setStatusFilter] = useState(() => {
+    const fromUrl = searchParams.get("statut") ?? "";
+    return STATUS_FILTERS.some((f) => f.value === fromUrl) ? fromUrl : "";
+  });
+  const [locationFilter, setLocationFilter] = useState("");
+  const [sellerFilter, setSellerFilter] = useState("");
+  const [locations, setLocations] = useState<Location[]>([]);
+  const [sellers, setSellers] = useState<{ id: string; name: string }[]>([]);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
@@ -72,6 +93,10 @@ export function SalesHistoryPage() {
       if (debouncedSearch) params.set("search", debouncedSearch);
       if (dateFrom) params.set("from", dateFrom);
       if (dateTo) params.set("to", dateTo);
+      if (dateFrom || dateTo) params.set("tzOffset", String(new Date().getTimezoneOffset()));
+      if (statusFilter) params.set("status", statusFilter);
+      if (locationFilter) params.set("locationId", locationFilter);
+      if (sellerFilter) params.set("sellerId", sellerFilter);
       const data = await api.get<Paginated<Sale>>(`/sales?${params.toString()}`);
       setSales(data.items);
       setTotal(data.total);
@@ -118,7 +143,7 @@ export function SalesHistoryPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearch, dateFrom, dateTo]);
+  }, [debouncedSearch, dateFrom, dateTo, statusFilter, locationFilter, sellerFilter]);
 
   useEffect(() => {
     load(true).then((data) => {
@@ -131,11 +156,25 @@ export function SalesHistoryPage() {
       }
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, debouncedSearch, dateFrom, dateTo]);
+  }, [page, debouncedSearch, dateFrom, dateTo, statusFilter, locationFilter, sellerFilter]);
 
   useEffect(() => {
     loadProducts();
+    // Listes des filtres : erreurs sans gravité (le filtre reste simplement vide).
+    api.get<Location[]>("/locations").then(setLocations).catch(() => setLocations([]));
+    api.get<{ id: string; name: string }[]>("/sales/sellers").then(setSellers).catch(() => setSellers([]));
   }, []);
+
+  const hasFilters = Boolean(search || dateFrom || dateTo || statusFilter || locationFilter || sellerFilter);
+
+  function resetFilters() {
+    setSearch("");
+    setDateFrom("");
+    setDateTo("");
+    setStatusFilter("");
+    setLocationFilter("");
+    setSellerFilter("");
+  }
 
   const paymentAmountValue = Number(paymentAmount) || 0;
   const paymentChange =
@@ -262,16 +301,48 @@ export function SalesHistoryPage() {
           />
           <Input label="Au" type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
         </div>
-        {(dateFrom || dateTo) && (
+        <div data-tour="sales-filters" className="flex flex-wrap items-end gap-3">
+          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-300">
+            Statut
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={filterSelectClass}>
+              {STATUS_FILTERS.map((f) => (
+                <option key={f.value} value={f.value}>
+                  {f.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-300">
+            Emplacement
+            <select value={locationFilter} onChange={(e) => setLocationFilter(e.target.value)} className={filterSelectClass}>
+              <option value="">Tous les emplacements</option>
+              {locations.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.name}
+                  {l.isActive ? "" : " (désactivé)"}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-300">
+            Vendeur
+            <select value={sellerFilter} onChange={(e) => setSellerFilter(e.target.value)} className={filterSelectClass}>
+              <option value="">Tous les vendeurs</option>
+              {sellers.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {hasFilters && (
           <button
             type="button"
-            onClick={() => {
-              setDateFrom("");
-              setDateTo("");
-            }}
+            onClick={resetFilters}
             className="pb-2 text-sm text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
           >
-            Réinitialiser les dates
+            Réinitialiser les filtres
           </button>
         )}
       </div>
@@ -299,7 +370,7 @@ export function SalesHistoryPage() {
             {sales.length === 0 ? (
               <tr>
                 <td colSpan={6} className="px-4 py-6 text-center text-slate-400 dark:text-slate-500">
-                  {search || dateFrom || dateTo ? "Aucun résultat" : "Aucune vente"}
+                  {hasFilters ? "Aucun résultat" : "Aucune vente"}
                 </td>
               </tr>
             ) : (
