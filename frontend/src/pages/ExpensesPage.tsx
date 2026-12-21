@@ -14,6 +14,7 @@ import { TableContainer } from "../components/ui/TableContainer";
 import { Modal } from "../components/ui/Modal";
 import { useAuth } from "../context/AuthContext";
 import { useSettings } from "../context/SettingsContext";
+import { useBudgets } from "../lib/expense-budgets";
 import { ReceiptModal } from "../components/expenses/ReceiptModal";
 import { PaperclipIcon } from "../components/ui/icons";
 import { RECEIPT_ACCEPT, formatFileSize, prepareReceiptFile, receiptFileError } from "../lib/receipt-file";
@@ -327,6 +328,12 @@ export function ExpensesPage() {
   const cashClosed = isCash && !formNeedsApproval && cash?.open === false;
   const overCash = isCash && !formNeedsApproval && cash?.open === true && Number(form.amount) > cash.available;
   const locationName = locations.find((l) => l.id === form.locationId)?.name;
+  // Budget du mois de la catégorie choisie (rechargé avec la caisse, après
+  // chaque saisie, annulation ou décision).
+  const budgets = useBudgets("", cashReload);
+  const categoryBudget = budgets?.find((b) => b.categoryId === form.categoryId) ?? null;
+  const formAmount = Number(form.amount) || 0;
+  const budgetOverflow = categoryBudget ? categoryBudget.spent + formAmount - categoryBudget.budget : 0;
 
   // Admin/Modérateur : toujours. Vendeur : sa dépense, le jour même (le
   // serveur vérifie aussi que la caisse n'est pas clôturée).
@@ -568,6 +575,25 @@ export function ExpensesPage() {
             </p>
           )}
         </div>
+        {categoryBudget && (
+          <p
+            data-tour="expense-budget"
+            className={`sm:col-span-2 text-xs ${
+              formAmount > 0 && budgetOverflow > 0
+                ? "rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
+                : "text-slate-500 dark:text-slate-400"
+            }`}
+          >
+            Budget « {categoryBudget.name} » ce mois-ci : {formatAmount(categoryBudget.spent)} / {formatAmount(categoryBudget.budget)} Ar
+            dépensés
+            {categoryBudget.pending > 0 ? ` (+ ${formatAmount(categoryBudget.pending)} Ar à valider)` : ""}.
+            {formAmount > 0 &&
+              budgetOverflow > 0 &&
+              (categoryBudget.spent > categoryBudget.budget
+                ? ` ⚠ Le budget est déjà dépassé : cette dépense le porterait à ${formatAmount(budgetOverflow)} Ar au-delà.`
+                : ` ⚠ Cette dépense ferait dépasser le budget de ${formatAmount(budgetOverflow)} Ar.`)}
+          </p>
+        )}
         {formNeedsApproval && (
           <p
             data-tour="expense-approval"
