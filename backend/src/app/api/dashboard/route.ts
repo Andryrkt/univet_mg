@@ -32,7 +32,7 @@ function toNumber(value: { toString(): string } | null | undefined): number {
 // l'historique des ventes dans le navigateur).
 export async function GET(request: Request) {
   try {
-    await requireUser(request);
+    const user = await requireUser(request);
     const { searchParams } = new URL(request.url);
     const rawOffset = Number(searchParams.get("tzOffset"));
     const tzOffset = Number.isFinite(rawOffset) ? Math.max(-840, Math.min(840, rawOffset)) : 0;
@@ -159,6 +159,34 @@ export async function GET(request: Request) {
       })),
     };
 
+    // Bénéfice du jour (Admin/Modérateur seulement : repose sur le prix
+    // d'achat). Coût des produits vendus = quantités sorties du stock par les
+    // ventes non annulées du jour (en unité de stock, donc conversions des
+    // unités de vente incluses) × prix d'achat actuel du produit.
+    let profit: { revenue: number; costOfGoods: number; grossMargin: number; expenses: number; net: number; productsWithoutCost: number } | null =
+      null;
+    if (user.role !== "SELLER") {
+      const [cost] = await prisma.$queryRaw<{ cost: unknown; withoutCost: bigint }[]>`
+        SELECT COALESCE(SUM(-m."quantity" * p."purchasePrice"), 0) AS "cost",
+               COUNT(DISTINCT p."id") FILTER (WHERE p."purchasePrice" = 0) AS "withoutCost"
+        FROM "StockMovement" m
+        JOIN "Sale" s ON s."id" = m."referenceId"
+        JOIN "Product" p ON p."id" = m."productId"
+        WHERE m."type" = 'SALE' AND m."referenceType" = 'Sale'
+          AND s."cancelledAt" IS NULL AND s."createdAt" >= ${today.gte} AND s."createdAt" < ${today.lt}`;
+      const revenue = toNumber(salesToday._sum.totalAmount);
+      const costOfGoods = Number(String(cost?.cost ?? 0));
+      const expenses = toNumber(expensesToday._sum.amount);
+      profit = {
+        revenue,
+        costOfGoods,
+        grossMargin: revenue - costOfGoods,
+        expenses,
+        net: revenue - costOfGoods - expenses,
+        productsWithoutCost: Number(cost?.withoutCost ?? 0),
+      };
+    }
+
     const cash = toNumber(payments.find((p) => p.method === "CASH")?._sum.amount);
     const other = toNumber(payments.find((p) => p.method === "OTHER")?._sum.amount);
 
@@ -216,6 +244,7 @@ export async function GET(request: Request) {
         revenue: toNumber(salesToday._sum.totalAmount),
         collected: { total: cash + other, cash, other, onCancelledSales: toNumber(cancelledPayments._sum.amount) },
         expenses: toNumber(expensesToday._sum.amount),
+        profit,
       },
       activeProductsCount: products.length,
       cashRegisters,
