@@ -77,6 +77,8 @@ export function SalesPage() {
   const [loading, setLoading] = useState(true);
   // Caisse ouverte à l'emplacement choisi : null = vérification en cours.
   const [cashOpen, setCashOpen] = useState<boolean | null>(null);
+  // Créance du client choisi (null = client de passage, aucun client ou chargement).
+  const [balance, setBalance] = useState<{ total: number; salesCount: number; oldestSaleAt: string | null } | null>(null);
 
   const [clientModalOpen, setClientModalOpen] = useState(false);
   const [clientForm, setClientForm] = useState(emptyClientForm);
@@ -124,6 +126,23 @@ export function SalesPage() {
     };
   }, [locationId]);
 
+  useEffect(() => {
+    setBalance(null);
+    if (!clientId || isWalkInClient(clientId)) return;
+    let cancelled = false;
+    api
+      .get<{ total: number; salesCount: number; oldestSaleAt: string | null }>(`/clients/${encodeURIComponent(clientId)}/balance`)
+      .then((b) => {
+        if (!cancelled) setBalance(b);
+      })
+      .catch(() => {
+        // Information de confort : en cas d'erreur, la vente reste possible.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [clientId]);
+
   const options = buildSellOptions(products, locationId);
   const locationName = locations.find((l) => l.id === locationId)?.name;
 
@@ -170,6 +189,16 @@ export function SalesPage() {
     }
     if (paymentMode === "full" && paymentMethod === "CASH" && cashReceived && Number(cashReceived) < total) {
       setError("Le montant reçu ne peut pas être inférieur au total");
+      return;
+    }
+    if (
+      paymentMode !== "full" &&
+      balance &&
+      balance.total > 0 &&
+      !window.confirm(
+        `Ce client doit déjà ${formatAmount(balance.total)} Ar. Enregistrer quand même cette vente avec un reste dû de ${formatAmount(remaining)} Ar (total dû : ${formatAmount(balance.total + remaining)} Ar) ?`
+      )
+    ) {
       return;
     }
     setSaving(true);
@@ -378,6 +407,21 @@ export function SalesPage() {
               </option>
             ))}
           </Select>
+          {balance &&
+            (balance.total > 0 ? (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+                <p className="font-medium">Doit déjà {formatAmount(balance.total)} Ar</p>
+                <p className="text-xs">
+                  sur {balance.salesCount} vente{balance.salesCount > 1 ? "s" : ""}
+                  {balance.oldestSaleAt && `, la plus ancienne le ${new Date(balance.oldestSaleAt).toLocaleDateString()}`} ·{" "}
+                  <Link to={`/clients/${clientId}`} className="underline hover:no-underline">
+                    voir la fiche
+                  </Link>
+                </p>
+              </div>
+            ) : (
+              <p className="text-xs text-slate-500 dark:text-slate-400">Aucune somme due par ce client.</p>
+            ))}
         </div>
 
         <div data-tour="sale-payment" className="space-y-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
@@ -436,6 +480,12 @@ export function SalesPage() {
             )}
             {paymentMode !== "full" && (
               <p className="text-sm text-amber-600 dark:text-amber-400">Reste à payer : {formatAmount(remaining)} Ar</p>
+            )}
+            {paymentMode !== "full" && balance && balance.total > 0 && (
+              <p className="text-sm font-medium text-red-600 dark:text-red-400">
+                Attention : ce client doit déjà {formatAmount(balance.total)} Ar. Après cette vente, il devra{" "}
+                {formatAmount(balance.total + remaining)} Ar.
+              </p>
             )}
             {paymentMode !== "unpaid" && (
               <div className="flex gap-4 text-sm text-slate-700 dark:text-slate-300">

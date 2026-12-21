@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { api, ApiError } from "../lib/api";
 import type { ClientDetail } from "../lib/types";
 import { formatAmount } from "../lib/format";
@@ -57,6 +57,11 @@ export function ClientDetailPage() {
   if (loading) return <p className="text-slate-400 dark:text-slate-500">Chargement…</p>;
   if (!client) return <p className="text-red-600 dark:text-red-400">Client introuvable</p>;
 
+  // Créance : reste dû sur les ventes non annulées pas entièrement payées.
+  const unpaidSales = client.sales.filter((s) => !s.cancelledAt && Number(s.amountPaid) < Number(s.totalAmount));
+  const due = unpaidSales.reduce((sum, s) => sum + Number(s.totalAmount) - Number(s.amountPaid), 0);
+  const dueCount = unpaidSales.length;
+
   return (
     <div className="space-y-6">
       <div>
@@ -65,6 +70,11 @@ export function ClientDetailPage() {
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             Client générique pour les ventes au comptoir sans fiche client, toujours payées intégralement. Seules les 50
             dernières ventes sont affichées ici ; l'historique complet est dans « Historique des ventes ».
+          </p>
+        )}
+        {due > 0 && (
+          <p className="mt-1 text-sm font-medium text-red-600 dark:text-red-400">
+            Reste dû : {formatAmount(due)} Ar sur {dueCount} vente{dueCount > 1 ? "s" : ""}
           </p>
         )}
         <p className="text-sm text-slate-500 dark:text-slate-400">
@@ -111,9 +121,31 @@ export function ClientDetailPage() {
         ) : (
           <ul className="divide-y divide-slate-100 dark:divide-slate-800">
             {client.sales.map((s) => (
-              <li key={s.id} className="flex items-center justify-between py-2 text-sm">
-                <span className="text-slate-700 dark:text-slate-300">{new Date(s.createdAt).toLocaleString()}</span>
-                <span className="font-medium text-slate-900 dark:text-slate-100">{formatAmount(s.totalAmount)} Ar</span>
+              <li key={s.id}>
+                <Link
+                  to={`/historique-ventes?sale=${s.id}`}
+                  className="-mx-2 flex items-center justify-between gap-3 rounded px-2 py-2 text-sm transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                >
+                  <span className="text-slate-700 dark:text-slate-300">
+                    {new Date(s.createdAt).toLocaleString()}
+                    {s.cancelledAt ? (
+                      <span className="ml-2 text-xs text-slate-400 dark:text-slate-500">annulée</span>
+                    ) : (
+                      Number(s.amountPaid) < Number(s.totalAmount) && (
+                        <span className="ml-2 text-xs font-medium text-red-600 dark:text-red-400">
+                          reste {formatAmount(Number(s.totalAmount) - Number(s.amountPaid))} Ar
+                        </span>
+                      )
+                    )}
+                  </span>
+                  <span
+                    className={`font-medium ${
+                      s.cancelledAt ? "text-slate-400 line-through dark:text-slate-500" : "text-slate-900 dark:text-slate-100"
+                    }`}
+                  >
+                    {formatAmount(s.totalAmount)} Ar
+                  </span>
+                </Link>
               </li>
             ))}
           </ul>

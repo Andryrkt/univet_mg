@@ -364,7 +364,7 @@ export const guides: Guide[] = [
       {
         target: "sale-client",
         title: "3. Le client",
-        text: "Par défaut : « Client de passage », pour une vente au comptoir sans fiche, payée intégralement. Pour une vente à crédit ou partielle, ou pour garder l'historique d'un client, choisissez-le. S'il n'existe pas encore, « Nouveau client » le crée sans quitter la vente.",
+        text: "Par défaut : « Client de passage », pour une vente au comptoir sans fiche, payée intégralement. Pour une vente à crédit ou partielle, ou pour garder l'historique d'un client, choisissez-le. S'il n'existe pas encore, « Nouveau client » le crée sans quitter la vente. Si le client doit déjà de l'argent, le montant s'affiche sous son nom, et une confirmation est demandée avant une nouvelle vente à crédit ou partielle.",
       },
       {
         target: "sale-payment",
@@ -426,7 +426,11 @@ export const guides: Guide[] = [
     steps: [
       { title: "Fiche client", text: "Les coordonnées du client, ses animaux et ses achats." },
       { target: "client-animals", title: "Animaux", text: "Ajoutez ses animaux : nom, espèce, race et notes." },
-      { target: "client-purchases", title: "Historique des achats", text: "Toutes ses ventes, de la plus récente à la plus ancienne." },
+      {
+        target: "client-purchases",
+        title: "Historique des achats",
+        text: "Toutes ses ventes, de la plus récente à la plus ancienne. Le reste dû est indiqué en rouge sur les ventes pas entièrement payées ; cliquez sur une vente pour l'ouvrir et encaisser.",
+      },
     ],
   },
 
