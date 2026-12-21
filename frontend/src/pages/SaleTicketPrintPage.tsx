@@ -5,6 +5,7 @@ import { useSettings } from "../context/SettingsContext";
 import type { Sale } from "../lib/types";
 import { Button } from "../components/ui/Button";
 import { formatAmount } from "../lib/format";
+import { saleLineName } from "../lib/sell-options";
 
 const statusLabel: Record<Sale["paymentStatus"], string> = {
   PAID: "Payé",
@@ -104,7 +105,7 @@ export function SaleTicketPrintPage() {
         {sale.items.map((item) => (
           <div key={item.id} className="mb-1">
             <p>
-              {item.product.name}
+              {saleLineName(item)}
               {item.returnedQuantity > 0 ? ` (${item.returnedQuantity} retourné${item.returnedQuantity > 1 ? "s" : ""})` : ""}
             </p>
             <div className="flex justify-between">

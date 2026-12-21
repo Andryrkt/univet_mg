@@ -497,8 +497,12 @@ model SaleItem {
   id        String  @id @default(cuid())
   saleId    String
   sale      Sale    @relation(fields: [saleId], references: [id], onDelete: Cascade)
-  productId String
-  product   Product @relation(fields: [productId], references: [id])
+  // Une ligne vend soit un produit (avec sortie de stock), soit un soin du
+  // catalogue (sans stock) : exactement l'un des deux (contrainte en base).
+  productId String?
+  product   Product? @relation(fields: [productId], references: [id], onDelete: Restrict)
+  serviceId String?
+  service   Service? @relation(fields: [serviceId], references: [id], onDelete: Restrict)
   // Quantité et sous-total conservés par le client (retours déduits) ;
   // baseQuantity = même quantité en unité de stock du produit.
   // listUnitPrice = prix catalogue ; unitPrice = prix réellement facturé
@@ -596,6 +600,23 @@ model ClinicSettings {
   // un Admin ou un Modérateur. Vide = pas de validation.
   expenseApprovalThreshold Int?
   updatedAt       DateTime @updatedAt
+}
+
+// Soin du catalogue (consultation, vaccination, chirurgie, hospitalisation…) :
+// vendu au point de vente comme un produit, sans stock. unitLabel : unité
+// facturée (« acte », « jour », « séance »…).
+model Service {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  category    String?
+  description String?
+  unitLabel   String   @default("acte")
+  price       Decimal  @db.Decimal(10, 2)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  saleItems SaleItem[]
 }
 
 // Promotion : remise sur des produits pendant une période (dates incluses),

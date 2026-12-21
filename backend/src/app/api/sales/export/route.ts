@@ -41,7 +41,7 @@ export async function GET(request: Request) {
         animal: { select: { name: true, species: true } },
         seller: { select: { name: true } },
         location: { select: { name: true } },
-        items: { include: { product: { select: { name: true } } } },
+        items: { include: { product: { select: { name: true } }, service: { select: { name: true } } } },
         payments: { select: { method: true } },
         cancelledBy: { select: { name: true } },
       },
@@ -73,7 +73,7 @@ export async function GET(request: Request) {
       const items = sale.items
         .map(
           (item) =>
-            `${item.quantity} ${item.unitLabel} ${item.product.name}` +
+            `${item.quantity} ${item.unitLabel} ${item.product?.name ?? item.service?.name ?? ""}` +
             (item.discountLabel ? ` [${item.discountLabel}]` : "") +
             (item.returnedQuantity > 0 ? ` (${item.returnedQuantity} retourné${item.returnedQuantity > 1 ? "s" : ""})` : ""),
         )

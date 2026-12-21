@@ -31,13 +31,13 @@ export async function POST(request: Request, { params }: { params: { id: string 
       if (quantity > 0) requested.set(line.saleItemId, (requested.get(line.saleItemId) ?? 0) + quantity);
     }
     if (requested.size === 0) {
-      return NextResponse.json({ error: "Indiquez au moins un produit à reprendre" }, { status: 400 });
+      return NextResponse.json({ error: "Indiquez au moins une ligne à reprendre" }, { status: 400 });
     }
 
     const sale = await prisma.$transaction(async (tx) => {
       const existing = await tx.sale.findUnique({
         where: { id: params.id },
-        include: { items: { include: { product: { select: { name: true } } } } },
+        include: { items: { include: { product: { select: { name: true } }, service: { select: { name: true } } } } },
       });
       if (!existing) {
         throw new ApiError(404, "Vente introuvable");
@@ -54,7 +54,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
           throw new ApiError(400, "Ligne de vente introuvable dans cette vente");
         }
         if (quantity > item.quantity) {
-          throw new ApiError(400, `« ${item.product.name} » : ${quantity} demandé(s), ${item.quantity} restant(s) sur la vente`);
+          throw new ApiError(400, `« ${item.product?.name ?? item.service?.name ?? "?"} » : ${quantity} demandé(s), ${item.quantity} restant(s) sur la vente`);
         }
         // Unité de vente → unité de stock : baseQuantity / quantity est le
         // facteur de conversion de la ligne (entier).
@@ -98,8 +98,10 @@ export async function POST(request: Request, { params }: { params: { id: string 
       }
 
       // Stock remis par produit (plusieurs lignes d'un même produit regroupées).
+      // Un soin repris n'a pas de stock : seul le montant est crédité.
       const baseByProduct = new Map<string, { name: string; quantity: number }>();
       for (const line of returnLines) {
+        if (!line.item.productId || !line.item.product) continue;
         const entry = baseByProduct.get(line.item.productId) ?? { name: line.item.product.name, quantity: 0 };
         entry.quantity += line.baseQuantity;
         baseByProduct.set(line.item.productId, entry);

@@ -5,6 +5,7 @@ import { useSettings } from "../context/SettingsContext";
 import type { Sale } from "../lib/types";
 import { Button } from "../components/ui/Button";
 import { formatAmount } from "../lib/format";
+import { saleLineName } from "../lib/sell-options";
 
 const statusLabel: Record<Sale["paymentStatus"], string> = {
   PAID: "Payé",
@@ -109,7 +110,7 @@ export function SaleReceiptPrintPage() {
             {sale.items.map((item) => (
               <tr key={item.id} className="border-b border-slate-200">
                 <td className="py-2 text-slate-700">
-                  {item.product.name}
+                  {saleLineName(item)}
                   {item.discountLabel && Number(item.listUnitPrice) > Number(item.unitPrice) && (
                     <span className="block text-xs text-slate-500">
                       {item.discountLabel} — prix normal {formatAmount(item.listUnitPrice)} Ar

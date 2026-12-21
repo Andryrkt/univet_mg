@@ -203,10 +203,27 @@ export type PurchaseOrder = {
   items: PurchaseOrderItem[];
 };
 
+// Soin du catalogue (consultation, vaccination…), vendu sans stock.
+export type Service = {
+  id: string;
+  name: string;
+  category: string | null;
+  description: string | null;
+  // unité facturée : « acte », « jour », « séance »…
+  unitLabel: string;
+  price: string;
+  isActive: boolean;
+  // GET /services?stats=1 : quantité vendue et montant (ventes non annulées)
+  stats?: { soldQuantity: number; revenue: number; lineCount: number };
+};
+
+// Une ligne vend soit un produit (product), soit un soin (service).
 export type SaleItem = {
   id: string;
-  productId: string;
-  product: Product;
+  productId: string | null;
+  product: Product | null;
+  serviceId?: string | null;
+  service?: { id: string; name: string; category: string | null } | null;
   quantity: number;
   unitLabel: string;
   // listUnitPrice = prix catalogue ; unitPrice = prix facturé après la remise de ligne.
@@ -232,7 +249,7 @@ export type SaleReturn = {
     saleItemId: string;
     quantity: number;
     amount: string;
-    saleItem: { unitLabel: string; unitPrice: string; product: { name: string } };
+    saleItem: { unitLabel: string; unitPrice: string; product: { name: string } | null; service?: { name: string } | null };
   }[];
 };
 

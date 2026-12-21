@@ -358,3 +358,13 @@ export function PaperclipIcon({ className = "h-4 w-4" }: IconProps) {
     </svg>
   );
 }
+
+export function StethoscopeIcon({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M5 3v5a5 5 0 0 0 10 0V3" />
+      <path d="M10 13v2a5 5 0 0 0 10 0v-2" />
+      <circle cx="20" cy="11" r="2" />
+    </svg>
+  );
+}

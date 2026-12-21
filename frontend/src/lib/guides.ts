@@ -178,6 +178,32 @@ export const guides: Guide[] = [
 
   // ── Catalogue ────────────────────────────────────────────────────────
   {
+    id: "soins",
+    path: "/soins",
+    title: "Soins",
+    summary: "Le catalogue des soins (consultation, vaccination, chirurgie…) vendus au point de vente.",
+    steps: [
+      {
+        title: "Soins",
+        text: "Les soins du cabinet, avec leur prix. Ils se vendent au point de vente dans la même vente que les produits, sans stock. Les Admins et Modérateurs gèrent le catalogue ; les vendeurs le consultent.",
+      },
+      {
+        target: "add",
+        title: "Ajouter un soin",
+        text: "Nom, catégorie (Consultation, Vaccination, Chirurgie…), prix et unité facturée : « acte », ou « jour » pour l'hospitalisation. Il est aussitôt proposé au point de vente.",
+        roles: MANAGERS,
+      },
+      { target: "search", title: "Rechercher", text: "Par nom ou catégorie ; le menu à côté filtre une catégorie." },
+      { target: "table", title: "La liste", text: "Chaque soin avec son prix, la quantité vendue et le montant (ventes annulées exclues)." },
+      {
+        target: "row-actions",
+        title: "Les actions",
+        text: "Modifiez un soin (un nouveau prix vaut pour les ventes suivantes), désactivez-le pour ne plus le proposer, ou supprimez-le s'il n'a jamais été vendu.",
+        roles: MANAGERS,
+      },
+    ],
+  },
+  {
     id: "produits",
     path: "/produits",
     title: "Produits",
@@ -545,6 +571,11 @@ export const guides: Guide[] = [
         target: "sale-product",
         title: "2. Les produits",
         text: "Ajoutez les produits au panier. L'unité (pièce, boîte…) et le stock disponible sont indiqués ; un produit sans stock est grisé.",
+      },
+      {
+        target: "sale-service",
+        title: "Les soins",
+        text: "Consultation, vaccination, hospitalisation… Ajoutez les soins du catalogue dans la même vente que les produits : un seul ticket et un seul encaissement. Un soin n'a pas de stock.",
       },
       { target: "table", title: "Le panier", text: "Ajustez les quantités ou retirez une ligne." },
       {
