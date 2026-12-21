@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
@@ -8,10 +8,13 @@ import { useSettings } from "../context/SettingsContext";
 import {
   filterProducts,
   sortProducts,
+  sellableAt,
   stockAt,
+  stockByLocation,
   type ActiveFilter,
   type SortDir,
   type SortKey,
+  type LocationStockRow,
   type StockState,
 } from "../lib/product-filters";
 import { generateCategoryCode } from "../lib/categoryCode";
@@ -22,13 +25,81 @@ import { AmountInput } from "../components/ui/AmountInput";
 import { Select } from "../components/ui/Select";
 import { Modal } from "../components/ui/Modal";
 import { HelpTooltip } from "../components/ui/HelpTooltip";
-import { PlusIcon, LayersIcon, PlusMinusIcon, PencilIcon, BanIcon, TrashIcon, XIcon } from "../components/ui/icons";
+import { ChevronDownIcon, PlusIcon, LayersIcon, PlusMinusIcon, PencilIcon, BanIcon, TrashIcon, XIcon } from "../components/ui/icons";
 import { IconButton } from "../components/ui/IconButton";
 import { SearchInput } from "../components/ui/SearchInput";
 import { useClientPagination } from "../hooks/useClientPagination";
 import { TableContainer } from "../components/ui/TableContainer";
 import { Pagination } from "../components/ui/Pagination";
 import { expiredQuantity, formatExpiryDate, isExpired } from "../lib/expiry";
+
+function LocationStockTable({
+  rows,
+  alertThreshold,
+  highlightLocationId,
+  onAdjust,
+}: {
+  rows: LocationStockRow[];
+  alertThreshold: number;
+  highlightLocationId: string;
+  onAdjust?: (locationId: string) => void;
+}) {
+  if (rows.length === 0) {
+    return <p className="text-sm text-slate-400 dark:text-slate-500">Aucun emplacement actif.</p>;
+  }
+  return (
+    <table className="w-full max-w-2xl text-xs sm:text-sm">
+      <thead>
+        <tr className="text-slate-500 dark:text-slate-400">
+          <th className="py-1 pr-4 text-left font-medium">Emplacement</th>
+          <th className="py-1 pr-4 text-right font-medium">Vendable</th>
+          <th className="py-1 pr-4 text-right font-medium">Périmé</th>
+          <th className="py-1 pr-4 text-right font-medium">En stock</th>
+          {onAdjust && <th className="py-1" />}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr
+            key={r.locationId}
+            className={`border-t border-slate-200 dark:border-slate-800 ${
+              r.locationId === highlightLocationId ? "font-semibold" : ""
+            } ${!r.isActive ? "text-slate-400 dark:text-slate-500" : "text-slate-700 dark:text-slate-300"}`}
+          >
+            <td className="py-1 pr-4">
+              {r.name}
+              {!r.isActive && <span className="ml-1 text-xs">(désactivé)</span>}
+            </td>
+            <td
+              className={`py-1 pr-4 text-right ${
+                r.isActive && r.sellable <= alertThreshold ? "text-red-600 dark:text-red-400" : ""
+              }`}
+            >
+              {r.sellable}
+            </td>
+            <td className={`py-1 pr-4 text-right ${r.expired > 0 ? "text-red-600 dark:text-red-400" : "text-slate-400 dark:text-slate-500"}`}>
+              {r.expired}
+            </td>
+            <td className="py-1 pr-4 text-right">{r.total}</td>
+            {onAdjust && (
+              <td className="py-1 text-right">
+                {r.isActive && (
+                  <button
+                    type="button"
+                    onClick={() => onAdjust(r.locationId)}
+                    className="text-xs text-slate-500 underline-offset-2 hover:text-slate-900 hover:underline dark:text-slate-400 dark:hover:text-slate-100"
+                  >
+                    Ajuster
+                  </button>
+                )}
+              </td>
+            )}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
 
 const filterSelectClass =
   "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-900 focus:border-slate-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100";
@@ -78,6 +149,7 @@ export function ProductsPage() {
   const [activeFilter, setActiveFilter] = useState<ActiveFilter>("all");
   const [sortKey, setSortKey] = useState<SortKey>("name");
   const [sortDir, setSortDir] = useState<SortDir>("asc");
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const { settings } = useSettings();
   const [searchParams, setSearchParams] = useSearchParams();
   // Produit mis en évidence après un lien depuis le tableau de bord.
@@ -254,9 +326,9 @@ export function ProductsPage() {
     setSearchParams({}, { replace: true });
   }, [loading, products, locations, searchParams, setSearchParams, canWrite]);
 
-  function openAdjust(product: Product) {
+  function openAdjust(product: Product, locationId?: string) {
     setAdjustTarget(product);
-    setAdjustForm({ ...emptyAdjustForm, locationId: locations[0]?.id ?? "" });
+    setAdjustForm({ ...emptyAdjustForm, locationId: locationId ?? locations[0]?.id ?? "" });
     setAdjustIsFirstStock(false);
     setBatchEdit(null);
     setError(null);
@@ -391,7 +463,7 @@ export function ProductsPage() {
     }
   }
 
-  function sortHeader(key: SortKey, label: string, align: "left" | "right" = "left") {
+  function sortHeader(key: SortKey, label: string, align: "left" | "right" = "left", help?: string) {
     const active = sortKey === key;
     return (
       <th
@@ -408,6 +480,11 @@ export function ProductsPage() {
             {active ? (sortDir === "asc" ? "▲" : "▼") : "▲"}
           </span>
         </button>
+        {help && (
+          <span className="ml-1.5 inline-flex align-middle">
+            <HelpTooltip text={help} />
+          </span>
+        )}
       </th>
     );
   }
@@ -427,8 +504,8 @@ export function ProductsPage() {
           <HelpTooltip
             text={
               canWrite
-                ? "Cliquez sur « Ajouter » pour créer un produit. Le tableau liste sa catégorie, son unité, ses prix d'achat/vente et son stock total sur tous les emplacements (en rouge si sous le seuil d'alerte)."
-                : "Le tableau liste la catégorie, l'unité, le prix de vente et le stock total de chaque produit sur tous les emplacements (en rouge si sous le seuil d'alerte)."
+                ? "Cliquez sur « Ajouter » pour créer un produit. Le tableau liste sa catégorie, son unité, ses prix d'achat/vente et son stock vendable sur tous les emplacements (en rouge si sous le seuil d'alerte). Cliquez sur le stock pour voir le détail par emplacement."
+                : "Le tableau liste la catégorie, l'unité, le prix de vente et le stock vendable de chaque produit sur tous les emplacements (en rouge si sous le seuil d'alerte). Cliquez sur le stock pour voir le détail par emplacement."
             }
           />
         </div>
@@ -514,7 +591,12 @@ export function ProductsPage() {
               <th className="px-4 py-2 text-left font-medium text-slate-600 dark:text-slate-400">Unité</th>
               {canWrite && sortHeader("purchasePrice", "Prix achat", "right")}
               {sortHeader("sellingPrice", "Prix vente", "right")}
-              {sortHeader("stock", locationName ? `Stock — ${locationName}` : "Stock total", "right")}
+              {sortHeader(
+                "stock",
+                locationName ? `Stock vendable — ${locationName}` : "Stock vendable",
+                "right",
+                "Quantité qu'on peut encore vendre : lots périmés déduits. Cliquez sur le chiffre d'un produit pour voir le détail par emplacement."
+              )}
               {canWrite && (
                 <th className="px-4 py-2 text-right font-medium text-slate-600 dark:text-slate-400">
                   <span className="inline-flex items-center justify-end gap-1.5">
@@ -537,9 +619,14 @@ export function ProductsPage() {
                 </td>
               </tr>
             )}
-            {pagedProducts.map((p) => (
+            {pagedProducts.map((p) => {
+              const loc = locationFilter || undefined;
+              const sellable = sellableAt(p, loc);
+              const total = stockAt(p, loc);
+              const expanded = expandedId === p.id;
+              return (
+              <Fragment key={p.id}>
               <tr
-                key={p.id}
                 className={`transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50 ${!p.isActive ? "opacity-40" : ""} ${
                   p.id === highlightId ? "bg-blue-50 dark:bg-blue-500/10" : ""
                 }`}
@@ -567,14 +654,23 @@ export function ProductsPage() {
                   <td className="px-4 py-2 text-right text-slate-700 dark:text-slate-300">{formatAmount(p.purchasePrice ?? "0")}</td>
                 )}
                 <td className="px-4 py-2 text-right text-slate-700 dark:text-slate-300">{formatAmount(p.sellingPrice)}</td>
-                <td
-                  className={`px-4 py-2 text-right font-medium ${
-                    stockAt(p, locationFilter || undefined) <= p.alertThreshold
-                      ? "text-red-600 dark:text-red-400"
-                      : "text-slate-700 dark:text-slate-300"
-                  }`}
-                >
-                  {stockAt(p, locationFilter || undefined)}
+                <td className="px-4 py-2 text-right">
+                  <button
+                    type="button"
+                    data-tour="stock-detail"
+                    onClick={() => setExpandedId(expanded ? null : p.id)}
+                    aria-expanded={expanded}
+                    title="Voir le stock par emplacement"
+                    className={`inline-flex items-center gap-1 rounded px-1 font-medium hover:bg-slate-100 dark:hover:bg-slate-800 ${
+                      sellable <= p.alertThreshold ? "text-red-600 dark:text-red-400" : "text-slate-700 dark:text-slate-300"
+                    }`}
+                  >
+                    {sellable}
+                    <ChevronDownIcon className={`h-3.5 w-3.5 text-slate-400 transition-transform ${expanded ? "rotate-180" : ""}`} />
+                  </button>
+                  {total !== sellable && (
+                    <div className="text-xs text-slate-400 dark:text-slate-500">sur {total} en stock</div>
+                  )}
                 </td>
                 {canWrite && (
                   <td className="px-4 py-2">
@@ -597,7 +693,21 @@ export function ProductsPage() {
                   </td>
                 )}
               </tr>
-            ))}
+              {expanded && (
+                <tr className="bg-slate-50/60 dark:bg-slate-950/40">
+                  <td colSpan={canWrite ? 7 : 5} className="px-4 py-3">
+                    <LocationStockTable
+                      rows={stockByLocation(p, locations)}
+                      alertThreshold={p.alertThreshold}
+                      highlightLocationId={locationFilter}
+                      onAdjust={canWrite ? (locationId) => openAdjust(p, locationId) : undefined}
+                    />
+                  </td>
+                </tr>
+              )}
+              </Fragment>
+              );
+            })}
           </tbody>
         </table>
       </TableContainer>
@@ -680,7 +790,7 @@ export function ProductsPage() {
             label={
               <span className="inline-flex items-center gap-1.5">
                 Seuil d'alerte stock
-                <HelpTooltip text="Quand le stock total tombe à ce niveau ou en dessous, le produit s'affiche en rouge dans la liste et une alerte apparaît sur le tableau de bord." />
+                <HelpTooltip text="Quand le stock vendable (lots périmés déduits) tombe à ce niveau ou en dessous, le produit s'affiche en rouge dans la liste et une alerte apparaît sur le tableau de bord." />
               </span>
             }
             type="number"

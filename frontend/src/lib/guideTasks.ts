@@ -66,6 +66,7 @@ export const guideTasks: GuideTask[] = [
     title: "Gérer le stock d'un produit",
     content: [
       "Dans « Produits », l'icône « Ajuster le stock » (plus/moins) de chaque ligne permet de corriger une quantité (positive pour ajouter, négative pour retirer), avec un motif optionnel.",
+      "La colonne « Stock vendable » ne compte pas les lots périmés ; sous le chiffre, « sur X en stock » indique la quantité réelle quand une partie est périmée. Cliquez sur le chiffre pour voir chaque emplacement (vendable, périmé, en stock) ; le lien « Ajuster » d'une ligne (Admin et Modérateur) ouvre l'ajustement directement à cet emplacement.",
       "Pour retrouver vite les produits à traiter, utilisez les filtres au-dessus de la liste : « Stock » → « En rupture » ou « Stock bas » (calculés sur le stock vendable, lots périmés déduits), « Lots périmés » ou « Péremption proche » (selon le délai réglé dans Paramètres). Choisissez un emplacement pour voir et filtrer le stock de ce seul emplacement. Cliquez sur l'en-tête « Stock » pour trier du plus grand au plus petit, et à nouveau pour l'ordre inverse.",
       "Si vous ajoutez du stock, vous pouvez indiquer une date de péremption : elle sera suivie automatiquement (voir « Suivi des lots et des péremptions » ci-dessous). Elle est obligatoire pour les produits marqués « Date de péremption obligatoire ».",
       "Si vous retirez du stock, la quantité est prise par défaut dans le lot qui périme le plus tôt. Le champ « Lot à retirer » permet de choisir un lot précis.",

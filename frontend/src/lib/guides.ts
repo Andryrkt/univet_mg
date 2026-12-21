@@ -156,11 +156,11 @@ export const guides: Guide[] = [
     id: "produits",
     path: "/produits",
     title: "Produits",
-    summary: "Le catalogue : prix, catégories, unités, stock total, unités de vente alternatives et ajustements de stock.",
+    summary: "Le catalogue : prix, catégories, unités, stock vendable par emplacement, unités de vente alternatives et ajustements de stock.",
     steps: [
       {
         title: "Produits",
-        text: "Tous les produits du cabinet avec leur prix et leur stock total, tous emplacements confondus. Un stock affiché en rouge est sous le seuil d'alerte.",
+        text: "Tous les produits du cabinet avec leur prix et leur stock vendable (lots périmés déduits), tous emplacements confondus. Un stock affiché en rouge est sous le seuil d'alerte ; « sur X en stock » apparaît quand une partie est périmée.",
       },
       {
         target: "add",
@@ -177,6 +177,11 @@ export const guides: Guide[] = [
         target: "table",
         title: "La liste des produits",
         text: "Le code à 3 lettres indique la catégorie. Les produits désactivés apparaissent grisés. Un badge rouge « X périmés » signale du stock périmé, non vendable. Cliquez sur un en-tête (Nom, Catégorie, Prix, Stock) pour trier ; un second clic inverse l'ordre.",
+      },
+      {
+        target: "stock-detail",
+        title: "Stock par emplacement",
+        text: "Cliquez sur le chiffre du stock pour déplier le détail par emplacement : vendable, périmé et en stock. Les emplacements à 0 sont aussi listés, pour voir où réapprovisionner.",
       },
       {
         target: "row-actions",
