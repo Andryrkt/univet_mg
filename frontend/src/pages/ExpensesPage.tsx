@@ -13,6 +13,9 @@ import { formatAmount } from "../lib/format";
 import { TableContainer } from "../components/ui/TableContainer";
 import { Modal } from "../components/ui/Modal";
 import { useAuth } from "../context/AuthContext";
+import { ReceiptModal } from "../components/expenses/ReceiptModal";
+import { PaperclipIcon } from "../components/ui/icons";
+import { RECEIPT_ACCEPT, formatFileSize, prepareReceiptFile, receiptFileError } from "../lib/receipt-file";
 
 // Jour local (AAAA-MM-JJ) d'une date, pour la règle « le jour même ».
 function localDay(date: string | Date): string {
@@ -27,7 +30,14 @@ type ExpenseTotals = { count: number; amount: number; cash: number; other: numbe
 const filterSelectClass =
   "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-900 focus:border-slate-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100";
 
-const emptyForm = { categoryId: "", locationId: "", amount: "", method: "CASH" as "CASH" | "OTHER", note: "" };
+const emptyForm = {
+  categoryId: "",
+  locationId: "",
+  amount: "",
+  method: "CASH" as "CASH" | "OTHER",
+  note: "",
+  receiptNumber: "",
+};
 
 export function ExpensesPage() {
   const { user } = useAuth();
@@ -41,6 +51,11 @@ export function ExpensesPage() {
   const [categories, setCategories] = useState<ExpenseCategory[]>([]);
   const [locations, setLocations] = useState<Location[]>([]);
   const [form, setForm] = useState(emptyForm);
+  // Fichier justificatif choisi dans le formulaire (envoyé après la création).
+  const [receiptFile, setReceiptFile] = useState<File | null>(null);
+  const [receiptInputKey, setReceiptInputKey] = useState(0);
+  const [receiptTarget, setReceiptTarget] = useState<Expense | null>(null);
+  const [receiptFilter, setReceiptFilter] = useState<"" | "with" | "without">("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -66,7 +81,9 @@ export function ExpensesPage() {
   const [totals, setTotals] = useState<ExpenseTotals | null>(null);
   const [exporting, setExporting] = useState(false);
 
-  const hasFilters = Boolean(search || dateFrom || dateTo || categoryFilter || locationFilter || methodFilter || authorFilter);
+  const hasFilters = Boolean(
+    search || dateFrom || dateTo || categoryFilter || locationFilter || methodFilter || authorFilter || receiptFilter
+  );
 
   function resetFilters() {
     setSearch("");
@@ -76,6 +93,7 @@ export function ExpensesPage() {
     setLocationFilter("");
     setMethodFilter("");
     setAuthorFilter("");
+    setReceiptFilter("");
   }
 
   // Filtres actifs, communs à la liste et à l'export CSV.
@@ -89,6 +107,7 @@ export function ExpensesPage() {
     if (locationFilter) params.set("locationId", locationFilter);
     if (methodFilter) params.set("method", methodFilter);
     if (authorFilter) params.set("authorId", authorFilter);
+    if (receiptFilter) params.set("receipt", receiptFilter);
     return params;
   }
 
@@ -154,12 +173,12 @@ export function ExpensesPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearch, dateFrom, dateTo, categoryFilter, locationFilter, methodFilter, authorFilter]);
+  }, [debouncedSearch, dateFrom, dateTo, categoryFilter, locationFilter, methodFilter, authorFilter, receiptFilter]);
 
   useEffect(() => {
     loadExpenses().catch((e) => setError(e instanceof ApiError ? e.message : "Erreur de chargement"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, debouncedSearch, dateFrom, dateTo, categoryFilter, locationFilter, methodFilter, authorFilter]);
+  }, [page, debouncedSearch, dateFrom, dateTo, categoryFilter, locationFilter, methodFilter, authorFilter, receiptFilter]);
 
   useEffect(() => {
     setCash(null);
@@ -199,6 +218,15 @@ export function ExpensesPage() {
     if (e.cancelledAt) return false;
     if (isManager) return true;
     return e.createdBy.id === user?.id && localDay(e.createdAt) === localDay(new Date());
+  }
+
+  // Justificatif : l'auteur ou un Admin/Modérateur, tant que la dépense n'est pas annulée.
+  function canEditReceipt(e: Expense): boolean {
+    return !e.cancelledAt && (isManager || e.createdBy.id === user?.id);
+  }
+
+  function updateReceipt(id: string, fields: Pick<Expense, "receiptNumber" | "receiptName" | "receiptMime" | "receiptSize">) {
+    setExpenses((list) => list.map((x) => (x.id === id ? { ...x, ...fields } : x)));
   }
 
   function openCancel(e: Expense) {
@@ -255,14 +283,37 @@ export function ExpensesPage() {
     setSaving(true);
     setError(null);
     try {
-      await api.post("/expenses", {
+      // Fichier vérifié avant de créer la dépense, pour ne pas la créer sans lui.
+      const file = receiptFile ? await prepareReceiptFile(receiptFile) : null;
+      const fileProblem = file ? receiptFileError(file) : null;
+      if (fileProblem) {
+        setError(fileProblem);
+        return;
+      }
+      const created = await api.post<Expense>("/expenses", {
         categoryId: form.categoryId,
         locationId: form.locationId,
         amount: Number(form.amount),
         method: form.method,
         note: form.note || null,
+        receiptNumber: form.receiptNumber || null,
       });
+      if (file) {
+        const upload = new FormData();
+        upload.set("file", file);
+        try {
+          await api.upload(`/expenses/${created.id}/receipt`, upload);
+        } catch (e) {
+          setError(
+            `Dépense enregistrée, mais le justificatif n'a pas pu être joint (${
+              e instanceof ApiError ? e.message : "erreur d'envoi"
+            }) : ajoutez-le avec le trombone de sa ligne.`
+          );
+        }
+      }
       setForm((prev) => ({ ...emptyForm, locationId: prev.locationId }));
+      setReceiptFile(null);
+      setReceiptInputKey((k) => k + 1);
       setPage(1);
       loadAuthors();
       await loadExpenses();
@@ -392,6 +443,32 @@ export function ExpensesPage() {
           value={form.note}
           onChange={(e) => setForm({ ...form, note: e.target.value })}
         />
+        <Input
+          label="N° de pièce (optionnel)"
+          placeholder="Facture, reçu…"
+          maxLength={100}
+          value={form.receiptNumber}
+          onChange={(e) => setForm({ ...form, receiptNumber: e.target.value })}
+        />
+        <div data-tour="expense-receipt" className="flex flex-col gap-1">
+          <label htmlFor="expense-receipt-file" className="flex items-center gap-1.5 text-sm font-medium text-slate-700 dark:text-slate-300">
+            Justificatif (optionnel)
+            <HelpTooltip text="Photo ou PDF du reçu ou de la facture (10 Mo au maximum). Sur téléphone, vous pouvez prendre la photo directement. Une photo très lourde est réduite automatiquement. Vous pourrez aussi l'ajouter plus tard avec le trombone de la ligne." />
+          </label>
+          <input
+            key={receiptInputKey}
+            id="expense-receipt-file"
+            type="file"
+            accept={RECEIPT_ACCEPT}
+            onChange={(e) => setReceiptFile(e.target.files?.[0] ?? null)}
+            className="text-sm text-slate-700 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm file:font-medium file:text-slate-900 hover:file:bg-slate-200 dark:text-slate-300 dark:file:bg-slate-800 dark:file:text-slate-100 dark:hover:file:bg-slate-700"
+          />
+          {receiptFile && (
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {receiptFile.name} · {formatFileSize(receiptFile.size)}
+            </p>
+          )}
+        </div>
         <div className="sm:col-span-2 flex justify-end">
           <Button type="submit" disabled={saving || cashClosed || overCash}>
             {saving ? "Enregistrement…" : "Enregistrer la dépense"}
@@ -400,7 +477,7 @@ export function ExpensesPage() {
       </form>
 
       <div data-tour="expense-filters" className="flex flex-wrap items-end gap-3">
-        <SearchInput value={search} onChange={setSearch} placeholder="Rechercher par catégorie, emplacement, note…" className="max-w-sm" />
+        <SearchInput value={search} onChange={setSearch} placeholder="Rechercher par catégorie, emplacement, note, n° de pièce…" className="max-w-sm" />
         <Input
           label={
             <span className="inline-flex items-center gap-1.5">
@@ -459,6 +536,18 @@ export function ExpensesPage() {
             ))}
           </select>
         </label>
+        <label className="flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-300">
+          Justificatif
+          <select
+            value={receiptFilter}
+            onChange={(e) => setReceiptFilter(e.target.value as "" | "with" | "without")}
+            className={filterSelectClass}
+          >
+            <option value="">Avec ou sans</option>
+            <option value="with">Avec fichier joint</option>
+            <option value="without">Sans fichier joint</option>
+          </select>
+        </label>
         {hasFilters && (
           <button
             type="button"
@@ -498,13 +587,14 @@ export function ExpensesPage() {
               <th className="px-4 py-2 text-left font-medium text-slate-600 dark:text-slate-400">Note</th>
               <th className="px-4 py-2 text-right font-medium text-slate-600 dark:text-slate-400">Montant</th>
               <th className="px-4 py-2 text-left font-medium text-slate-600 dark:text-slate-400">Par</th>
+              <th className="px-4 py-2 text-left font-medium text-slate-600 dark:text-slate-400">Pièce</th>
               <th className="px-4 py-2" />
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {expenses.length === 0 ? (
               <tr>
-                <td colSpan={8} className="px-4 py-6 text-center text-slate-400 dark:text-slate-500">
+                <td colSpan={9} className="px-4 py-6 text-center text-slate-400 dark:text-slate-500">
                   {hasFilters ? "Aucune dépense ne correspond aux filtres" : "Aucune dépense. Utilisez le formulaire ci-dessus pour en enregistrer une."}
                 </td>
               </tr>
@@ -545,6 +635,27 @@ export function ExpensesPage() {
                     {formatAmount(e.amount)} Ar
                   </td>
                   <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{e.createdBy.name}</td>
+                  <td className="px-4 py-2">
+                    {e.receiptName || e.receiptNumber || canEditReceipt(e) ? (
+                      <button
+                        type="button"
+                        data-tour="expense-receipt-open"
+                        onClick={() => setReceiptTarget(e)}
+                        title={e.receiptName ? `Voir le justificatif (${e.receiptName})` : canEditReceipt(e) ? "Joindre un justificatif" : "Aucun fichier joint"}
+                        className={`inline-flex items-center gap-1 whitespace-nowrap text-sm ${
+                          e.receiptName
+                            ? "text-slate-900 hover:text-slate-600 dark:text-slate-100 dark:hover:text-slate-300"
+                            : "text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-300"
+                        }`}
+                      >
+                        <PaperclipIcon className={`h-4 w-4 ${e.receiptName ? "" : "opacity-50"}`} />
+                        {e.receiptNumber ?? (e.receiptName ? "Voir" : "")}
+                        <span className="sr-only">{e.receiptName ? " (fichier joint)" : " (aucun fichier)"}</span>
+                      </button>
+                    ) : (
+                      <span className="text-slate-400 dark:text-slate-500">—</span>
+                    )}
+                  </td>
                   <td className="px-4 py-2 text-right">
                     {canCancel(e) && (
                       <button
@@ -565,6 +676,19 @@ export function ExpensesPage() {
       </TableContainer>
 
       <Pagination page={page} totalPages={totalPages} total={total} onChange={setPage} />
+
+      {receiptTarget && (
+        <ReceiptModal
+          expense={receiptTarget}
+          canEdit={canEditReceipt(receiptTarget)}
+          onClose={() => {
+            setReceiptTarget(null);
+            // Le filtre « avec / sans justificatif » peut ne plus correspondre.
+            if (receiptFilter) loadExpenses().catch(() => undefined);
+          }}
+          onChanged={updateReceipt}
+        />
+      )}
 
       <Modal open={!!cancelTarget} onClose={() => setCancelTarget(null)} title="Annuler la dépense">
         {cancelTarget && (

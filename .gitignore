@@ -15,6 +15,9 @@ frontend/dist/
 # Prisma
 backend/prisma/*.db
 
+# Fichiers joints (justificatifs de dépenses) : données, pas du code
+backend/uploads/
+
 # Logs
 *.log
 npm-debug.log*

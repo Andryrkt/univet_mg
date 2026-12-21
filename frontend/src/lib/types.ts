@@ -51,6 +51,11 @@ export type Expense = {
   cancelledAt: string | null;
   cancelledBy: { id: string; name: string } | null;
   cancelReason: string | null;
+  // Justificatif : numéro de pièce et fichier joint (receiptName vide = aucun).
+  receiptNumber: string | null;
+  receiptName: string | null;
+  receiptMime: string | null;
+  receiptSize: number | null;
 };
 
 export type Category = { id: string; name: string; code: string; description: string | null; parentId: string | null };
