@@ -1,4 +1,4 @@
-import type { Product } from "./types";
+import type { Location, Product } from "./types";
 import { expiredQuantity, expiryDay, isExpired, todayIso } from "./expiry";
 import { normalizeText } from "./search";
 
@@ -25,6 +25,34 @@ export function stockAt(product: Product, locationId?: string): number {
 // Stock vendable : lots périmés déduits (même règle que la vente et le tableau de bord).
 export function sellableAt(product: Product, locationId?: string): number {
   return Math.max(0, stockAt(product, locationId) - expiredQuantity(product, locationId));
+}
+
+export type LocationStockRow = {
+  locationId: string;
+  name: string;
+  isActive: boolean;
+  total: number;
+  expired: number;
+  sellable: number;
+};
+
+// Détail par emplacement : tous les emplacements actifs (même à 0, utile pour
+// voir où réapprovisionner), plus les emplacements désactivés qui ont encore du stock.
+export function stockByLocation(product: Product, activeLocations: Location[]): LocationStockRow[] {
+  const rows = new Map<string, { name: string; isActive: boolean }>();
+  for (const l of activeLocations) rows.set(l.id, { name: l.name, isActive: true });
+  for (const s of product.stocks) {
+    if (!rows.has(s.locationId) && s.quantity !== 0) {
+      rows.set(s.locationId, { name: s.location.name, isActive: s.location.isActive });
+    }
+  }
+  return [...rows.entries()]
+    .map(([locationId, { name, isActive }]) => {
+      const total = stockAt(product, locationId);
+      const expired = expiredQuantity(product, locationId);
+      return { locationId, name, isActive, total, expired, sellable: Math.max(0, total - expired) };
+    })
+    .sort((a, b) => Number(b.isActive) - Number(a.isActive) || a.name.localeCompare(b.name, "fr"));
 }
 
 // Quantité dont la péremption tombe dans les `days` prochains jours (lots encore vendables).
@@ -91,7 +119,7 @@ export function sortProducts(products: Product[], key: SortKey, dir: SortDir, lo
       case "sellingPrice":
         return Number(p.sellingPrice);
       case "stock":
-        return stockAt(p, locationId || undefined);
+        return sellableAt(p, locationId || undefined);
     }
   };
   return [...products].sort((a, b) => {
