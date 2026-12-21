@@ -157,7 +157,7 @@ export const guideTasks: GuideTask[] = [
       "« Exporter (CSV) » télécharge la sélection (mêmes filtres, toutes les pages) pour Excel ou LibreOffice, par exemple pour la comptabilité du mois. Les dépenses annulées y restent, marquées « Annulée » : filtrez la colonne « Statut » sur « Active » pour ne garder que celles qui comptent.",
       "Dépense saisie par erreur (en double, mauvais montant…) : cliquez sur « Annuler » sur sa ligne et indiquez le motif. Elle reste dans la liste, barrée avec le motif et l'auteur de l'annulation, mais ne compte plus dans la caisse ni dans le bénéfice du tableau de bord. Pour corriger un montant, annulez puis ressaisissez la bonne dépense.",
       "Qui peut annuler : un vendeur, ses propres dépenses le jour même et, pour une dépense en espèces, tant que la caisse n'est pas clôturée ; un Admin ou un Modérateur, n'importe quelle dépense. Si la caisse est déjà clôturée, sa clôture n'est pas recalculée : l'écart constaté à la clôture reste tel quel.",
-      "Les catégories de dépenses se gèrent dans « Catégories de dépenses » (réservé aux Admins et Modérateurs) : vous pouvez en ajouter, renommer ou supprimer selon vos besoins.",
+      "Les catégories de dépenses se gèrent dans « Catégories de dépenses » (réservé aux Admins et Modérateurs) : ajoutez-en, renommez-les, créez des sous-catégories (par exemple Charges › Électricité, un seul niveau) et suivez le nombre et le total des dépenses du mois pour chacune. Une catégorie déjà utilisée ne se supprime pas : désactivez-la, elle n'est plus proposée pour les nouvelles dépenses mais l'historique reste. Filtrer les dépenses sur une catégorie principale inclut ses sous-catégories.",
     ],
   },
   {

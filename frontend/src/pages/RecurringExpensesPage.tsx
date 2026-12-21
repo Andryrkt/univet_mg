@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { api, ApiError } from "../lib/api";
 import type { ExpenseCategory, Location, RecurringExpense } from "../lib/types";
 import { formatAmount } from "../lib/format";
+import { categoryLabel, orderedCategories } from "../lib/expense-categories";
 import { monthLabel } from "../lib/expense-report";
 import { payeeFields, payeeValue } from "../lib/payee";
 import { Button } from "../components/ui/Button";
@@ -193,7 +194,7 @@ export function RecurringExpensesPage() {
                     )}
                     {r.note && <span className="block text-xs font-normal text-slate-500 dark:text-slate-400">{r.note}</span>}
                   </td>
-                  <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{r.category.name}</td>
+                  <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{categoryLabel(r.category)}</td>
                   <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{r.supplier?.name ?? r.payeeName ?? "—"}</td>
                   <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{r.location.name}</td>
                   <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{r.method === "CASH" ? "Espèces" : "Autre"}</td>
@@ -230,9 +231,9 @@ export function RecurringExpensesPage() {
           />
           <Select label="Catégorie" required value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: e.target.value })}>
             <option value="">Sélectionner…</option>
-            {categories.map((c) => (
+            {orderedCategories(categories, { onlyActive: true, keepId: form.categoryId }).map((c) => (
               <option key={c.id} value={c.id}>
-                {c.name}
+                {categoryLabel(c)}
               </option>
             ))}
           </Select>

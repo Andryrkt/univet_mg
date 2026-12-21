@@ -5,6 +5,8 @@ import { formatAmount } from "./format";
 // Réponse de GET /expenses/budgets (tous emplacements).
 export type BudgetLine = {
   categoryId: string;
+  // la catégorie et ses sous-catégories, dont les dépenses comptent dans ce budget
+  categoryIds: string[];
   name: string;
   budget: number;
   spent: number;

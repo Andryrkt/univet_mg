@@ -35,7 +35,24 @@ export type UserSession = {
 export type Unit = { id: string; name: string; symbol: string | null };
 
 // monthlyBudget : budget mensuel en Ar (tous emplacements), null = aucun.
-export type ExpenseCategory = { id: string; name: string; monthlyBudget?: string | null };
+// parent : catégorie principale d'une sous-catégorie (un seul niveau).
+export type ExpenseCategory = {
+  id: string;
+  name: string;
+  monthlyBudget?: string | null;
+  isActive?: boolean;
+  parentId?: string | null;
+  parent?: { id: string; name: string } | null;
+  // GET /expense-categories?stats=1 : dépenses du mois en cours et usages.
+  stats?: {
+    month: string;
+    monthCount: number;
+    monthTotal: number;
+    expenseCount: number;
+    recurringCount: number;
+    childrenCount: number;
+  };
+};
 
 export type Expense = {
   id: string;
@@ -404,7 +421,7 @@ export type RecurringExpense = {
   id: string;
   name: string;
   categoryId: string;
-  category: { id: string; name: string };
+  category: { id: string; name: string; parent?: { id: string; name: string } | null };
   locationId: string;
   location: { id: string; name: string };
   amount: string;

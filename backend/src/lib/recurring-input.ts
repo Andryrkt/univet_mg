@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ApiError } from "@/lib/api-helpers";
 import { isMonthKey } from "@/lib/expense-report";
+import { assertActiveCategory } from "@/lib/expense-categories";
 
 // Champs d'un modèle de dépense récurrente envoyés par le formulaire.
 // `partial` : modification (seuls les champs présents sont changés).
@@ -15,10 +16,7 @@ export async function parseRecurringInput(body: Record<string, unknown>, partial
     data.name = name;
   }
   if (!partial || has("categoryId")) {
-    if (typeof body.categoryId !== "string" || !(await prisma.expenseCategory.findUnique({ where: { id: body.categoryId } }))) {
-      throw new ApiError(400, "Catégorie introuvable");
-    }
-    data.categoryId = body.categoryId;
+    data.categoryId = await assertActiveCategory(body.categoryId);
   }
   if (!partial || has("locationId")) {
     if (typeof body.locationId !== "string" || !(await prisma.location.findUnique({ where: { id: body.locationId } }))) {
@@ -55,7 +53,7 @@ export async function parseRecurringInput(body: Record<string, unknown>, partial
 }
 
 export const recurringInclude = {
-  category: { select: { id: true, name: true } },
+  category: { select: { id: true, name: true, parent: { select: { id: true, name: true } } } },
   location: { select: { id: true, name: true } },
   supplier: { select: { id: true, name: true } },
 } as const;

@@ -34,7 +34,8 @@ export function buildExpensesWhere(searchParams: URLSearchParams): Prisma.Expens
 
   return {
     ...statusWhere,
-    ...(categoryId ? { categoryId } : {}),
+    // Une catégorie principale inclut ses sous-catégories.
+    ...(categoryId ? { category: { OR: [{ id: categoryId }, { parentId: categoryId }] } } : {}),
     ...(locationId ? { locationId } : {}),
     ...(method === "CASH" || method === "OTHER" ? { method } : {}),
     ...(authorId ? { createdById: authorId } : {}),
@@ -43,6 +44,7 @@ export function buildExpensesWhere(searchParams: URLSearchParams): Prisma.Expens
       ? {
           OR: [
             { category: { name: { contains: search, mode: "insensitive" } } },
+            { category: { parent: { name: { contains: search, mode: "insensitive" } } } },
             { location: { name: { contains: search, mode: "insensitive" } } },
             { note: { contains: search, mode: "insensitive" } },
             { receiptNumber: { contains: search, mode: "insensitive" } },

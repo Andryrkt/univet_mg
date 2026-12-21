@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../lib/api";
+import { categoryLabel, orderedCategories } from "../lib/expense-categories";
 import type { CashSession, DueRecurringExpense, Expense, ExpenseCategory, Location, Paginated } from "../lib/types";
 import { monthLabel } from "../lib/expense-report";
 import { Button } from "../components/ui/Button";
@@ -345,7 +346,9 @@ export function ExpensesPage() {
   // Budget du mois de la catégorie choisie (rechargé avec la caisse, après
   // chaque saisie, annulation ou décision).
   const budgets = useBudgets("", cashReload);
-  const categoryBudget = budgets?.find((b) => b.categoryId === form.categoryId) ?? null;
+  // Budget propre à la catégorie, sinon celui de sa catégorie principale.
+  const categoryBudget =
+    budgets?.find((b) => b.categoryId === form.categoryId) ?? budgets?.find((b) => b.categoryIds?.includes(form.categoryId)) ?? null;
   const formAmount = Number(form.amount) || 0;
   const budgetOverflow = categoryBudget ? categoryBudget.spent + formAmount - categoryBudget.budget : 0;
 
@@ -406,6 +409,10 @@ export function ExpensesPage() {
     if (!name) return;
     const existing = categories.find((c) => c.name.toLowerCase() === name.toLowerCase());
     if (existing) {
+      if (existing.isActive === false) {
+        setError(`La catégorie « ${existing.name} » est désactivée : réactivez-la dans Catégories de dépenses pour l'utiliser.`);
+        return;
+      }
       setForm((f) => ({ ...f, categoryId: existing.id }));
       return;
     }
@@ -608,9 +615,9 @@ export function ExpensesPage() {
           createLabel={(q) => `+ Créer la catégorie « ${q} »`}
         >
           <option value="">Sélectionner…</option>
-          {categories.map((c) => (
+          {orderedCategories(categories, { onlyActive: true, keepId: form.categoryId }).map((c) => (
             <option key={c.id} value={c.id}>
-              {c.name}
+              {categoryLabel(c)}
             </option>
           ))}
         </Select>
@@ -761,9 +768,10 @@ export function ExpensesPage() {
           Catégorie
           <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className={filterSelectClass}>
             <option value="">Toutes les catégories</option>
-            {categories.map((c) => (
+            {orderedCategories(categories).map((c) => (
               <option key={c.id} value={c.id}>
-                {c.name}
+                {c.parentId ? `\u00a0\u00a0↳ ${c.name}` : c.name}
+                {c.isActive === false ? " (désactivée)" : ""}
               </option>
             ))}
           </select>
@@ -911,7 +919,7 @@ export function ExpensesPage() {
                       </span>
                     )}
                   </td>
-                  <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{e.category.name}</td>
+                  <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{categoryLabel(e.category)}</td>
                   <td className="px-4 py-2 text-slate-700 dark:text-slate-300" title={e.supplier ? "Fournisseur" : undefined}>
                     {payeeLabel(e) ?? "—"}
                   </td>
@@ -1028,7 +1036,7 @@ export function ExpensesPage() {
         {decisionTarget && (
           <form onSubmit={confirmDecision} className="space-y-3 text-sm">
             <p>
-              {decisionTarget.expense.category.name} —{" "}
+              {categoryLabel(decisionTarget.expense.category)} —{" "}
               <span className="font-medium">{formatAmount(decisionTarget.expense.amount)} Ar</span> (
               {decisionTarget.expense.method === "CASH" ? "espèces" : "autre"}, {decisionTarget.expense.location.name}), demandée par{" "}
               {decisionTarget.expense.createdBy.name}
@@ -1072,7 +1080,7 @@ export function ExpensesPage() {
         {cancelTarget && (
           <form onSubmit={confirmCancel} className="space-y-3 text-sm">
             <p>
-              {cancelTarget.category.name} — <span className="font-medium">{formatAmount(cancelTarget.amount)} Ar</span> (
+              {categoryLabel(cancelTarget.category)} — <span className="font-medium">{formatAmount(cancelTarget.amount)} Ar</span> (
               {cancelTarget.method === "CASH" ? "espèces" : "autre"}, {cancelTarget.location.name}, {new Date(cancelTarget.date).toLocaleString()})
             </p>
             <p className="text-slate-500 dark:text-slate-400">

@@ -2,6 +2,7 @@ import type { Prisma, PrismaClient } from "@prisma/client";
 import { ApiError } from "@/lib/api-helpers";
 import { COUNTED_EXPENSE } from "@/lib/expense-status";
 import { localMonthStart, shiftMonth } from "@/lib/expense-report";
+import { categoryLabel } from "@/lib/expense-categories";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -10,6 +11,8 @@ export const BUDGET_WARNING_RATIO = 0.8;
 
 export type BudgetLine = {
   categoryId: string;
+  // la catégorie et ses sous-catégories, dont les dépenses comptent dans ce budget
+  categoryIds: string[];
   name: string;
   budget: number;
   spent: number;
@@ -38,12 +41,20 @@ export function budgetStatus(spent: number, budget: number): BudgetLine["status"
 export async function computeBudgets(db: Db, month: string, tzOffset: number): Promise<BudgetLine[]> {
   const categories = await db.expenseCategory.findMany({
     where: { monthlyBudget: { not: null } },
-    select: { id: true, name: true, monthlyBudget: true },
+    select: {
+      id: true,
+      name: true,
+      monthlyBudget: true,
+      parent: { select: { name: true } },
+      children: { select: { id: true } },
+    },
     orderBy: { name: "asc" },
   });
   if (categories.length === 0) return [];
   const date = { gte: localMonthStart(month, tzOffset), lt: localMonthStart(shiftMonth(month, 1), tzOffset) };
-  const ids = categories.map((c) => c.id);
+  // Le budget d'une catégorie principale couvre aussi ses sous-catégories.
+  const covered = new Map(categories.map((c) => [c.id, [c.id, ...c.children.map((child) => child.id)]]));
+  const ids = Array.from(new Set(Array.from(covered.values()).flat()));
   const [spent, pending] = await Promise.all([
     db.expense.groupBy({ by: ["categoryId"], where: { ...COUNTED_EXPENSE, categoryId: { in: ids }, date }, _sum: { amount: true } }),
     db.expense.groupBy({
@@ -52,18 +63,20 @@ export async function computeBudgets(db: Db, month: string, tzOffset: number): P
       _sum: { amount: true },
     }),
   ]);
-  const sumFor = (rows: typeof spent, id: string) => Number(String(rows.find((r) => r.categoryId === id)?._sum.amount ?? 0));
+  const sumFor = (rows: typeof spent, id: string) =>
+    (covered.get(id) ?? [id]).reduce((sum, cid) => sum + Number(String(rows.find((r) => r.categoryId === cid)?._sum.amount ?? 0)), 0);
 
   return categories
     .map((c) => {
       const budget = Number(String(c.monthlyBudget));
-      const used = sumFor(spent, c.id);
+      const used = Math.round(sumFor(spent, c.id) * 100) / 100;
       return {
         categoryId: c.id,
-        name: c.name,
+        categoryIds: covered.get(c.id) ?? [c.id],
+        name: categoryLabel(c),
         budget,
         spent: used,
-        pending: sumFor(pending, c.id),
+        pending: Math.round(sumFor(pending, c.id) * 100) / 100,
         remaining: Math.round((budget - used) * 100) / 100,
         status: budgetStatus(used, budget),
       };

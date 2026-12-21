@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requireRole, handleApiError } from "@/lib/api-helpers";
 import { parseTzOffset } from "@/lib/local-day";
 import { COUNTED_EXPENSE } from "@/lib/expense-status";
+import { categoryLabels } from "@/lib/expense-categories";
 import { buildExpenseReport, isMonthKey, localMonthKey, localMonthStart, monthWindow, shiftMonth } from "@/lib/expense-report";
 
 const MONTH_CHOICES = [6, 12] as const;
@@ -30,17 +31,17 @@ export async function GET(request: Request) {
     const from = localMonthStart(shiftMonth(window[0], -1), tzOffset);
     const to = localMonthStart(shiftMonth(currentMonth, 1), tzOffset);
 
-    const [rows, categories] = await Promise.all([
+    const [rows, labels] = await Promise.all([
       prisma.expense.findMany({
         where: { ...COUNTED_EXPENSE, date: { gte: from, lt: to }, ...(locationId ? { locationId } : {}) },
         select: { date: true, amount: true, method: true, categoryId: true },
       }),
-      prisma.expenseCategory.findMany({ select: { id: true, name: true } }),
+      categoryLabels(),
     ]);
 
     const report = buildExpenseReport(
       rows.map((r) => ({ date: r.date, amount: Number(String(r.amount)), method: r.method, categoryId: r.categoryId })),
-      new Map(categories.map((c) => [c.id, c.name])),
+      labels,
       { window, month, tzOffset },
     );
     return NextResponse.json({ ...report, currentMonth });

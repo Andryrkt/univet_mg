@@ -5,6 +5,7 @@ import { withdrawFromCash } from "@/lib/expense-cash";
 import { COUNTED_EXPENSE, needsApproval } from "@/lib/expense-status";
 import { assertOccurrenceDue } from "@/lib/recurring-expenses";
 import { parseTzOffset } from "@/lib/local-day";
+import { CATEGORY_WITH_PARENT, assertActiveCategory } from "@/lib/expense-categories";
 import { buildExpensesWhere } from "@/lib/expenses-filters";
 import { parsePagination, paginatedResponse } from "@/lib/pagination";
 
@@ -16,7 +17,7 @@ export async function GET(request: Request) {
     const where = buildExpensesWhere(searchParams);
 
     const include = {
-      category: true,
+      category: CATEGORY_WITH_PARENT,
       location: true,
       createdBy: { select: { id: true, name: true } },
       cancelledBy: { select: { id: true, name: true } },
@@ -82,9 +83,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "amount doit être un montant positif" }, { status: 400 });
     }
 
+    await assertActiveCategory(body.categoryId);
     const method = body.method === "OTHER" ? "OTHER" : "CASH";
     const include = {
-      category: true,
+      category: CATEGORY_WITH_PARENT,
       location: true,
       supplier: { select: { id: true, name: true } },
       createdBy: { select: { id: true, name: true } },

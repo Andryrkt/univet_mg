@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requireRole, handleApiError } from "@/lib/api-helpers";
 import { parseTzOffset } from "@/lib/local-day";
 import { buildExpensesWhere } from "@/lib/expenses-filters";
+import { categoryLabel } from "@/lib/expense-categories";
 import { csvAmount as amount, csvResponse, csvText as text } from "@/lib/csv";
 
 // Au-delà, l'export est refusé : il faut réduire la période ou filtrer.
@@ -39,7 +40,7 @@ export async function GET(request: Request) {
       where,
       orderBy: { date: "desc" },
       include: {
-        category: { select: { name: true } },
+        category: { select: { name: true, parent: { select: { name: true } } } },
         supplier: { select: { name: true } },
         location: { select: { name: true } },
         createdBy: { select: { name: true } },
@@ -75,7 +76,7 @@ export async function GET(request: Request) {
       lines.push(
         [
           text(localDateTime(e.date, tzOffset)),
-          text(e.category.name),
+          text(categoryLabel(e.category)),
           text(e.supplier?.name ?? e.payeeName),
           text(e.location.name),
           text(METHOD_LABELS[e.method]),
