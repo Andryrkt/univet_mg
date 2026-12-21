@@ -207,7 +207,7 @@ export function ProductDetailPage() {
                   {sellable} {unitName}
                 </span>
               }
-              sub={`seuil d'alerte : ${p.alertThreshold}${expired > 0 ? ` · ${expired} périmé${expired > 1 ? "s" : ""} sur ${total}` : ""}`}
+              sub={`seuil du produit : ${p.alertThreshold}${expired > 0 ? ` · ${expired} périmé${expired > 1 ? "s" : ""} sur ${total}` : ""}`}
             />
             <Stat
               label="Couverture"
@@ -221,7 +221,6 @@ export function ProductDetailPage() {
       <Card title="Stock par emplacement">
         <LocationStockTable
           rows={stockByLocation(p, locations)}
-          alertThreshold={p.alertThreshold}
           highlightLocationId=""
           onAdjust={undefined}
         />

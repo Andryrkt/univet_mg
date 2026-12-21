@@ -60,7 +60,7 @@ export async function GET(request: Request) {
           name: true,
           alertThreshold: true,
           createdAt: true,
-          stocks: { where: { location: { isActive: true } }, select: { quantity: true, locationId: true, location: { select: { name: true } } } },
+          stocks: { where: { location: { isActive: true } }, select: { quantity: true, alertThreshold: true, locationId: true, location: { select: { name: true } } } },
           batches: {
             where: { quantityRemaining: { gt: 0 }, expiryDate: { not: null, lte: expiryLimit }, ...saleLocation },
             select: { id: true, locationId: true, expiryDate: true, quantityRemaining: true, location: { select: { name: true } } },
@@ -209,7 +209,8 @@ export async function GET(request: Request) {
             locationName: s.location.name,
             quantity: Math.max(s.quantity - expiredQuantity, 0),
             expiredQuantity,
-            alertThreshold: p.alertThreshold,
+            // Seuil propre à l'emplacement s'il est défini, sinon celui du produit.
+            alertThreshold: s.alertThreshold ?? p.alertThreshold,
           };
         })
         .filter((a) => a.quantity <= a.alertThreshold);
