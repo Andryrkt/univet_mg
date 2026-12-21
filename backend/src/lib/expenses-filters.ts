@@ -1,10 +1,11 @@
 import { Prisma } from "@prisma/client";
 import { DAY_MS, parseTzOffset } from "@/lib/local-day";
 import { COUNTED_EXPENSE } from "@/lib/expense-status";
+import { GLOBAL_LOCATION } from "@/lib/expense-location";
 
 // Filtres de la liste des dépenses (GET /api/expenses) : search, from, to
 // (AAAA-MM-JJ, sur la date de la dépense, dans le fuseau du navigateur via
-// tzOffset), categoryId, locationId, method (CASH | OTHER), authorId,
+// tzOffset), categoryId, locationId (ou « global »), method (CASH | OTHER), authorId,
 // receipt (with | without : avec ou sans fichier justificatif), status
 // (counted : comptées | pending : à valider | rejected : refusées |
 // cancelled : annulées).
@@ -36,7 +37,8 @@ export function buildExpensesWhere(searchParams: URLSearchParams): Prisma.Expens
     ...statusWhere,
     // Une catégorie principale inclut ses sous-catégories.
     ...(categoryId ? { category: { OR: [{ id: categoryId }, { parentId: categoryId }] } } : {}),
-    ...(locationId ? { locationId } : {}),
+    // « global » : les dépenses de tous les emplacements (sans emplacement).
+    ...(locationId === GLOBAL_LOCATION ? { locationId: null } : locationId ? { locationId } : {}),
     ...(method === "CASH" || method === "OTHER" ? { method } : {}),
     ...(authorId ? { createdById: authorId } : {}),
     ...(receipt === "with" ? { receiptKey: { not: null } } : receipt === "without" ? { receiptKey: null } : {}),

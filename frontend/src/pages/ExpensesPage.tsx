@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../lib/api";
 import { categoryLabel, orderedCategories } from "../lib/expense-categories";
+import { GLOBAL_LOCATION, GLOBAL_LOCATION_LABEL, expenseLocationName } from "../lib/expense-location";
 import type { CashSession, DueRecurringExpense, Expense, ExpenseCategory, Location, Paginated } from "../lib/types";
 import { monthLabel } from "../lib/expense-report";
 import { Button } from "../components/ui/Button";
@@ -39,6 +40,9 @@ type ExpenseTotals = {
   cancelledCount: number;
   pendingCount: number;
   pendingAmount: number;
+  // filtre sur un emplacement : dépenses globales de la sélection, non comptées
+  globalCount?: number;
+  globalAmount?: number;
 };
 
 type StatusFilter = "" | "counted" | "pending" | "rejected" | "cancelled";
@@ -276,7 +280,7 @@ export function ExpensesPage() {
 
   useEffect(() => {
     setCash(null);
-    if (!form.locationId) return;
+    if (!form.locationId || form.locationId === GLOBAL_LOCATION) return;
     let cancelled = false;
     api
       .get<CashSession[]>(`/cash-sessions?locationId=${encodeURIComponent(form.locationId)}&status=open`)
@@ -314,7 +318,7 @@ export function ExpensesPage() {
     setForm({
       ...emptyForm,
       categoryId: d.category.id,
-      locationId: d.location.id,
+      locationId: d.location?.id ?? GLOBAL_LOCATION,
       amount: String(Number(d.amount)),
       method: d.method,
       payee: payeeValue(d.supplier?.id, d.payeeName),
@@ -339,7 +343,8 @@ export function ExpensesPage() {
   // Vendeur au-delà du plafond : la dépense sera « à valider » et rien ne
   // sort de la caisse maintenant (la caisse n'a donc pas à être ouverte).
   const formNeedsApproval = !isManager && approvalThreshold !== null && Number(form.amount) > approvalThreshold;
-  const isCash = form.method === "CASH";
+  const isGlobal = form.locationId === GLOBAL_LOCATION;
+  const isCash = form.method === "CASH" && !isGlobal;
   const cashClosed = isCash && !formNeedsApproval && cash?.open === false;
   const overCash = isCash && !formNeedsApproval && cash?.open === true && Number(form.amount) > cash.available;
   const locationName = locations.find((l) => l.id === form.locationId)?.name;
@@ -556,7 +561,7 @@ export function ExpensesPage() {
                   <span className="text-slate-700 dark:text-slate-300">
                     <span className="font-medium text-slate-900 dark:text-slate-100">{d.name}</span> —{" "}
                     <span className="capitalize">{monthLabel(d.month)}</span> · {formatAmount(d.amount)} Ar ·{" "}
-                    {d.method === "CASH" ? "espèces" : "autre"} · {d.location.name}
+                    {d.method === "CASH" ? "espèces" : "autre"} · {expenseLocationName(d.location)}
                     {d.overdue && (
                       <span className="ml-2 rounded bg-amber-50 px-1.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
                         En retard
@@ -625,7 +630,10 @@ export function ExpensesPage() {
           label="Emplacement"
           required
           value={form.locationId}
-          onChange={(e) => setForm({ ...form, locationId: e.target.value })}
+          onChange={(e) =>
+            // Une dépense globale ne sort d'aucune caisse : paiement « Autre ».
+            setForm({ ...form, locationId: e.target.value, method: e.target.value === GLOBAL_LOCATION ? "OTHER" : form.method })
+          }
         >
           <option value="">Sélectionner…</option>
           {locations.map((l) => (
@@ -633,6 +641,7 @@ export function ExpensesPage() {
               {l.name}
             </option>
           ))}
+          <option value={GLOBAL_LOCATION}>{GLOBAL_LOCATION_LABEL}</option>
         </Select>
         <AmountInput label="Montant" required value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
         <div className="flex flex-col gap-1">
@@ -646,9 +655,10 @@ export function ExpensesPage() {
                 type="radio"
                 name="expenseMethod"
                 checked={form.method === "CASH"}
+                disabled={isGlobal}
                 onChange={() => setForm({ ...form, method: "CASH" })}
               />
-              Espèces
+              <span className={isGlobal ? "text-slate-400 dark:text-slate-500" : ""}>Espèces</span>
             </label>
             <label className="flex items-center gap-2">
               <input
@@ -660,6 +670,12 @@ export function ExpensesPage() {
               Autre (virement, Mvola…)
             </label>
           </div>
+          {isGlobal && (
+            <p data-tour="expense-global" className="text-xs text-slate-500 dark:text-slate-400">
+              Dépense globale : elle ne sort d'aucune caisse, elle se paie en « Autre ». Elle compte dans le total de tous les
+              emplacements, pas dans celui d'un emplacement.
+            </p>
+          )}
           {isCash && !formNeedsApproval && cash?.open === true && (
             <p data-tour="expense-cash" className={`text-xs ${overCash ? "text-red-600 dark:text-red-400" : "text-slate-500 dark:text-slate-400"}`}>
               Espèces disponibles en caisse : {formatAmount(Math.max(0, cash.available))} Ar
@@ -786,6 +802,7 @@ export function ExpensesPage() {
                 {l.isActive ? "" : " (désactivé)"}
               </option>
             ))}
+            <option value={GLOBAL_LOCATION}>Dépenses globales uniquement</option>
           </select>
         </label>
         <label className="flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-300">
@@ -861,6 +878,9 @@ export function ExpensesPage() {
               ? ` · ${totals.cancelledCount} dépense${totals.cancelledCount > 1 ? "s" : ""} annulée${totals.cancelledCount > 1 ? "s" : ""} non comptée${totals.cancelledCount > 1 ? "s" : ""} dans les montants`
               : ""}
             {" · les refusées ne comptent pas"}
+            {(totals.globalCount ?? 0) > 0
+              ? ` · + ${formatAmount(totals.globalAmount ?? 0)} Ar de dépenses globales (${plural(totals.globalCount ?? 0, "dépense")}), non comptées ici`
+              : ""}
           </p>
         </section>
       )}
@@ -923,7 +943,7 @@ export function ExpensesPage() {
                   <td className="px-4 py-2 text-slate-700 dark:text-slate-300" title={e.supplier ? "Fournisseur" : undefined}>
                     {payeeLabel(e) ?? "—"}
                   </td>
-                  <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{e.location.name}</td>
+                  <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{e.location ? e.location.name : <span className="italic text-slate-500 dark:text-slate-400">{GLOBAL_LOCATION_LABEL}</span>}</td>
                   <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{e.method === "CASH" ? "Espèces" : "Autre"}</td>
                   <td className="px-4 py-2 text-slate-700 dark:text-slate-300">
                     {e.note ?? "—"}
@@ -1038,7 +1058,7 @@ export function ExpensesPage() {
             <p>
               {categoryLabel(decisionTarget.expense.category)} —{" "}
               <span className="font-medium">{formatAmount(decisionTarget.expense.amount)} Ar</span> (
-              {decisionTarget.expense.method === "CASH" ? "espèces" : "autre"}, {decisionTarget.expense.location.name}), demandée par{" "}
+              {decisionTarget.expense.method === "CASH" ? "espèces" : "autre"}, {expenseLocationName(decisionTarget.expense.location)}), demandée par{" "}
               {decisionTarget.expense.createdBy.name}
               {payeeLabel(decisionTarget.expense) ? ` pour ${payeeLabel(decisionTarget.expense)}` : ""}.
             </p>
@@ -1047,7 +1067,7 @@ export function ExpensesPage() {
               {decisionTarget.decision === "reject"
                 ? "La dépense restera dans la liste, marquée « Refusée », et ne comptera pas."
                 : decisionTarget.expense.method === "CASH"
-                  ? `En espèces : la somme sort maintenant de la caisse de « ${decisionTarget.expense.location.name} », qui doit être ouverte et contenir assez d'espèces. La dépense est datée d'aujourd'hui.`
+                  ? `En espèces : la somme sort maintenant de la caisse de « ${expenseLocationName(decisionTarget.expense.location)} », qui doit être ouverte et contenir assez d'espèces. La dépense est datée d'aujourd'hui.`
                   : "La dépense comptera dès maintenant dans les dépenses et le tableau de bord."}
             </p>
             <Input
@@ -1081,7 +1101,7 @@ export function ExpensesPage() {
           <form onSubmit={confirmCancel} className="space-y-3 text-sm">
             <p>
               {categoryLabel(cancelTarget.category)} — <span className="font-medium">{formatAmount(cancelTarget.amount)} Ar</span> (
-              {cancelTarget.method === "CASH" ? "espèces" : "autre"}, {cancelTarget.location.name}, {new Date(cancelTarget.date).toLocaleString()})
+              {cancelTarget.method === "CASH" ? "espèces" : "autre"}, {expenseLocationName(cancelTarget.location)}, {new Date(cancelTarget.date).toLocaleString()})
             </p>
             <p className="text-slate-500 dark:text-slate-400">
               La dépense reste dans la liste, barrée, mais ne compte plus dans la caisse ni dans le tableau de bord. Si sa caisse est déjà

@@ -4,6 +4,7 @@ import { api, ApiError } from "../lib/api";
 import type { ExpenseCategory, Location, RecurringExpense } from "../lib/types";
 import { formatAmount } from "../lib/format";
 import { categoryLabel, orderedCategories } from "../lib/expense-categories";
+import { GLOBAL_LOCATION, GLOBAL_LOCATION_LABEL } from "../lib/expense-location";
 import { monthLabel } from "../lib/expense-report";
 import { payeeFields, payeeValue } from "../lib/payee";
 import { Button } from "../components/ui/Button";
@@ -77,7 +78,7 @@ export function RecurringExpensesPage() {
     setForm({
       name: r.name,
       categoryId: r.categoryId,
-      locationId: r.locationId,
+      locationId: r.locationId ?? GLOBAL_LOCATION,
       amount: String(Number(r.amount)),
       method: r.method,
       payee: payeeValue(r.supplierId, r.payeeName),
@@ -196,7 +197,7 @@ export function RecurringExpensesPage() {
                   </td>
                   <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{categoryLabel(r.category)}</td>
                   <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{r.supplier?.name ?? r.payeeName ?? "—"}</td>
-                  <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{r.location.name}</td>
+                  <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{r.location ? r.location.name : <span className="italic text-slate-500 dark:text-slate-400">{GLOBAL_LOCATION_LABEL}</span>}</td>
                   <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{r.method === "CASH" ? "Espèces" : "Autre"}</td>
                   <td className="px-4 py-2 text-right font-medium tabular-nums text-slate-900 dark:text-slate-100">{formatAmount(r.amount)} Ar</td>
                   <td className="px-4 py-2 text-slate-700 dark:text-slate-300">le {r.dayOfMonth}</td>
@@ -237,7 +238,15 @@ export function RecurringExpensesPage() {
               </option>
             ))}
           </Select>
-          <Select label="Emplacement" required value={form.locationId} onChange={(e) => setForm({ ...form, locationId: e.target.value })}>
+          <Select
+            label="Emplacement"
+            required
+            value={form.locationId}
+            onChange={(e) =>
+              // Une dépense globale ne sort d'aucune caisse : paiement « Autre ».
+              setForm({ ...form, locationId: e.target.value, method: e.target.value === GLOBAL_LOCATION ? "OTHER" : form.method })
+            }
+          >
             <option value="">Sélectionner…</option>
             {locations.map((l) => (
               <option key={l.id} value={l.id}>
@@ -245,6 +254,7 @@ export function RecurringExpensesPage() {
                 {l.isActive ? "" : " (désactivé)"}
               </option>
             ))}
+            <option value={GLOBAL_LOCATION}>{GLOBAL_LOCATION_LABEL}</option>
           </Select>
           <AmountInput
             label={
@@ -261,14 +271,23 @@ export function RecurringExpensesPage() {
             <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Mode de paiement</span>
             <div className="flex gap-4 pt-1.5 text-sm text-slate-700 dark:text-slate-300">
               <label className="flex items-center gap-2">
-                <input type="radio" name="recurringMethod" checked={form.method === "CASH"} onChange={() => setForm({ ...form, method: "CASH" })} />
-                Espèces
+                <input
+                  type="radio"
+                  name="recurringMethod"
+                  checked={form.method === "CASH"}
+                  disabled={form.locationId === GLOBAL_LOCATION}
+                  onChange={() => setForm({ ...form, method: "CASH" })}
+                />
+                <span className={form.locationId === GLOBAL_LOCATION ? "text-slate-400 dark:text-slate-500" : ""}>Espèces</span>
               </label>
               <label className="flex items-center gap-2">
                 <input type="radio" name="recurringMethod" checked={form.method === "OTHER"} onChange={() => setForm({ ...form, method: "OTHER" })} />
                 Autre (virement, Mvola…)
               </label>
             </div>
+            {form.locationId === GLOBAL_LOCATION && (
+              <p className="text-xs text-slate-500 dark:text-slate-400">Dépense globale : elle ne sort d'aucune caisse, elle se paie en « Autre ».</p>
+            )}
           </div>
           <PayeeSelect value={form.payee} onChange={(payee) => setForm((f) => ({ ...f, payee }))} />
           <Input

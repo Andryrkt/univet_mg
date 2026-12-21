@@ -2,14 +2,18 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireRole, handleApiError, ApiError } from "@/lib/api-helpers";
 import { parseRecurringInput, recurringInclude } from "@/lib/recurring-input";
+import { assertGlobalIsOther } from "@/lib/expense-location";
 
 export async function PATCH(request: Request, { params }: { params: { id: string } }) {
   try {
     await requireRole(request, ["ADMIN", "MODERATOR"]);
-    if (!(await prisma.recurringExpense.findUnique({ where: { id: params.id }, select: { id: true } }))) {
-      throw new ApiError(404, "Dépense récurrente introuvable");
-    }
+    const existing = await prisma.recurringExpense.findUnique({ where: { id: params.id }, select: { locationId: true, method: true } });
+    if (!existing) throw new ApiError(404, "Dépense récurrente introuvable");
     const data = await parseRecurringInput(await request.json(), true);
+    assertGlobalIsOther(
+      data.locationId === undefined ? existing.locationId : (data.locationId as string | null),
+      data.method === undefined ? existing.method : (data.method as string),
+    );
     const updated = await prisma.recurringExpense.update({ where: { id: params.id }, data, include: recurringInclude });
     return NextResponse.json(updated);
   } catch (error) {

@@ -7,6 +7,7 @@ import { assertOccurrenceDue } from "@/lib/recurring-expenses";
 import { parseTzOffset } from "@/lib/local-day";
 import { CATEGORY_WITH_PARENT, assertActiveCategory } from "@/lib/expense-categories";
 import { buildExpensesWhere } from "@/lib/expenses-filters";
+import { GLOBAL_LOCATION, assertGlobalIsOther, parseExpenseLocation } from "@/lib/expense-location";
 import { parsePagination, paginatedResponse } from "@/lib/pagination";
 
 export async function GET(request: Request) {
@@ -30,7 +31,14 @@ export async function GET(request: Request) {
       // Totaux de toute la sélection (pas seulement la page affichée). Les
       // dépenses annulées, à valider ou refusées sont comptées à part et
       // exclues des montants.
-      const [items, total, byMethod, cancelledCount, pending] = await Promise.all([
+      // Filtre sur un emplacement : les dépenses globales de la même sélection
+      // n'y sont pas, on en donne le montant à part.
+      const locationFilter = searchParams.get("locationId")?.trim();
+      const globalWhere =
+        locationFilter && locationFilter !== GLOBAL_LOCATION
+          ? buildExpensesWhere(new URLSearchParams([...Array.from(searchParams.entries()).filter(([k]) => k !== "locationId"), ["locationId", GLOBAL_LOCATION]]))
+          : null;
+      const [items, total, byMethod, cancelledCount, pending, globalOutside] = await Promise.all([
         prisma.expense.findMany({ where, include, orderBy: { date: "desc" }, skip: pagination.skip, take: pagination.take }),
         prisma.expense.count({ where }),
         prisma.expense.groupBy({
@@ -45,6 +53,9 @@ export async function GET(request: Request) {
           _count: true,
           _sum: { amount: true },
         }),
+        globalWhere
+          ? prisma.expense.aggregate({ where: { AND: [globalWhere, COUNTED_EXPENSE] }, _count: true, _sum: { amount: true } })
+          : null,
       ]);
       const sumOf = (m: "CASH" | "OTHER") => Number(String(byMethod.find((g) => g.method === m)?._sum.amount ?? 0));
       const cash = sumOf("CASH");
@@ -59,6 +70,9 @@ export async function GET(request: Request) {
           cancelledCount,
           pendingCount: pending._count,
           pendingAmount: Number(String(pending._sum.amount ?? 0)),
+          // dépenses globales non comptées dans un filtre par emplacement
+          globalCount: globalOutside?._count ?? 0,
+          globalAmount: Number(String(globalOutside?._sum.amount ?? 0)),
         },
       });
     }
@@ -76,15 +90,15 @@ export async function POST(request: Request) {
     const body = await request.json();
     const amount = Number(body.amount);
 
-    if (!body.categoryId || !body.locationId) {
-      return NextResponse.json({ error: "categoryId et locationId sont requis" }, { status: 400 });
-    }
     if (!Number.isFinite(amount) || amount <= 0) {
       return NextResponse.json({ error: "amount doit être un montant positif" }, { status: 400 });
     }
 
     await assertActiveCategory(body.categoryId);
     const method = body.method === "OTHER" ? "OTHER" : "CASH";
+    // null : dépense globale (tous les emplacements), paiement « Autre » seulement.
+    const locationId = await parseExpenseLocation(body.locationId);
+    assertGlobalIsOther(locationId, method);
     const include = {
       category: CATEGORY_WITH_PARENT,
       location: true,
@@ -112,7 +126,7 @@ export async function POST(request: Request) {
     const base = {
       amount,
       categoryId: body.categoryId,
-      locationId: body.locationId,
+      locationId,
       method,
       ...details,
       createdById: user.sub,
@@ -153,7 +167,7 @@ export async function POST(request: Request) {
       // Espèces : l'argent sort du tiroir. La caisse de l'emplacement doit être
       // ouverte (comme pour une vente), la dépense y est rattachée et datée de
       // maintenant, et elle ne peut dépasser les espèces disponibles.
-      const cashSessionId = await withdrawFromCash(tx, body.locationId, amount, "d'enregistrer une dépense en espèces");
+      const cashSessionId = await withdrawFromCash(tx, locationId as string, amount, "d'enregistrer une dépense en espèces");
       return tx.expense.create({ data: { ...base, ...recurring, cashSessionId }, include });
     });
     return NextResponse.json(expense, { status: 201 });

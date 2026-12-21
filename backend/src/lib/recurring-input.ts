@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { ApiError } from "@/lib/api-helpers";
 import { isMonthKey } from "@/lib/expense-report";
 import { assertActiveCategory } from "@/lib/expense-categories";
+import { parseExpenseLocation } from "@/lib/expense-location";
 
 // Champs d'un modèle de dépense récurrente envoyés par le formulaire.
 // `partial` : modification (seuls les champs présents sont changés).
@@ -19,10 +20,7 @@ export async function parseRecurringInput(body: Record<string, unknown>, partial
     data.categoryId = await assertActiveCategory(body.categoryId);
   }
   if (!partial || has("locationId")) {
-    if (typeof body.locationId !== "string" || !(await prisma.location.findUnique({ where: { id: body.locationId } }))) {
-      throw new ApiError(400, "Emplacement introuvable");
-    }
-    data.locationId = body.locationId;
+    data.locationId = await parseExpenseLocation(body.locationId);
   }
   if (!partial || has("amount")) {
     const amount = Number(body.amount);

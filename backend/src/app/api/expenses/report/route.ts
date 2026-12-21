@@ -4,6 +4,7 @@ import { requireRole, handleApiError } from "@/lib/api-helpers";
 import { parseTzOffset } from "@/lib/local-day";
 import { COUNTED_EXPENSE } from "@/lib/expense-status";
 import { categoryLabels } from "@/lib/expense-categories";
+import { GLOBAL_LOCATION } from "@/lib/expense-location";
 import { buildExpenseReport, isMonthKey, localMonthKey, localMonthStart, monthWindow, shiftMonth } from "@/lib/expense-report";
 
 const MONTH_CHOICES = [6, 12] as const;
@@ -33,7 +34,11 @@ export async function GET(request: Request) {
 
     const [rows, labels] = await Promise.all([
       prisma.expense.findMany({
-        where: { ...COUNTED_EXPENSE, date: { gte: from, lt: to }, ...(locationId ? { locationId } : {}) },
+        where: {
+          ...COUNTED_EXPENSE,
+          date: { gte: from, lt: to },
+          ...(locationId === GLOBAL_LOCATION ? { locationId: null } : locationId ? { locationId } : {}),
+        },
         select: { date: true, amount: true, method: true, categoryId: true },
       }),
       categoryLabels(),

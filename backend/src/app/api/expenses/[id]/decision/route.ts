@@ -28,7 +28,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
       let data;
       if (decision === "reject") {
         data = { ...decided, approvalStatus: "REJECTED" as const };
-      } else if (expense.method === "CASH") {
+      } else if (expense.method === "CASH" && expense.locationId) {
         const cashSessionId = await withdrawFromCash(tx, expense.locationId, expense.amount, "de valider une dépense en espèces");
         data = { ...decided, approvalStatus: "APPROVED" as const, cashSessionId, date: decided.decidedAt };
       } else {

@@ -60,8 +60,9 @@ export type Expense = {
   amount: string;
   categoryId: string;
   category: ExpenseCategory;
-  locationId: string;
-  location: Location;
+  // null : dépense globale (tous les emplacements)
+  locationId: string | null;
+  location: Location | null;
   method: "CASH" | "OTHER";
   note: string | null;
   createdBy: { id: string; name: string };
@@ -422,8 +423,9 @@ export type RecurringExpense = {
   name: string;
   categoryId: string;
   category: { id: string; name: string; parent?: { id: string; name: string } | null };
-  locationId: string;
-  location: { id: string; name: string };
+  // null : dépense globale (tous les emplacements)
+  locationId: string | null;
+  location: { id: string; name: string } | null;
   amount: string;
   method: "CASH" | "OTHER";
   supplierId: string | null;
@@ -446,7 +448,7 @@ export type DueRecurringExpense = {
   amount: string;
   method: "CASH" | "OTHER";
   category: { id: string; name: string };
-  location: { id: string; name: string };
+  location: { id: string; name: string } | null;
   supplier: { id: string; name: string } | null;
   payeeName: string | null;
   note: string | null;

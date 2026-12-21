@@ -386,8 +386,9 @@ model RecurringExpense {
   name          String
   categoryId    String
   category      ExpenseCategory @relation(fields: [categoryId], references: [id])
-  locationId    String
-  location      Location        @relation(fields: [locationId], references: [id])
+  // null : dépense globale (tous les emplacements), paiement « Autre » seulement
+  locationId    String?
+  location      Location?       @relation(fields: [locationId], references: [id], onDelete: Restrict)
   amount        Decimal         @db.Decimal(10, 2)
   method        PaymentMethod   @default(CASH)
   supplierId    String?
@@ -443,8 +444,9 @@ model Expense {
   amount      Decimal         @db.Decimal(10, 2)
   categoryId  String
   category    ExpenseCategory @relation(fields: [categoryId], references: [id])
-  locationId  String
-  location    Location        @relation(fields: [locationId], references: [id])
+  // null : dépense globale (tous les emplacements), paiement « Autre » seulement
+  locationId  String?
+  location    Location?       @relation(fields: [locationId], references: [id], onDelete: Restrict)
   method      PaymentMethod   @default(CASH)
   note        String?
   createdById String

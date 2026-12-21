@@ -646,7 +646,7 @@ export const guides: Guide[] = [
       {
         target: "expense-form",
         title: "Nouvelle dépense",
-        text: "Catégorie, emplacement, montant, mode de paiement, bénéficiaire (un fournisseur ou un nom libre : propriétaire, JIRAMA, prestataire…) et note éventuelle. Une dépense en espèces sort du tiroir : la caisse de l'emplacement doit être ouverte, le formulaire affiche les espèces disponibles et refuse un montant supérieur. Sinon, choisissez « Autre ».",
+        text: "Catégorie, emplacement, montant, mode de paiement, bénéficiaire (un fournisseur ou un nom libre : propriétaire, JIRAMA, prestataire…) et note éventuelle. Une dépense en espèces sort du tiroir : la caisse de l'emplacement doit être ouverte, le formulaire affiche les espèces disponibles et refuse un montant supérieur. Sinon, choisissez « Autre ». Pour une dépense qui concerne tout le cabinet (comptable, assurance, abonnement…), choisissez l'emplacement « Global (tous les emplacements) » : elle se paie alors en « Autre ».",
       },
       {
         target: "expense-recurring-due",
@@ -671,12 +671,12 @@ export const guides: Guide[] = [
       {
         target: "expense-filters",
         title: "Rechercher et filtrer",
-        text: "Recherche par catégorie, bénéficiaire, emplacement, note, auteur ou n° de pièce, et filtres par période (date de la dépense), catégorie, emplacement, mode de paiement, auteur, justificatif (avec ou sans fichier joint) et statut (comptées, à valider, refusées, annulées). « Réinitialiser les filtres » efface tout.",
+        text: "Recherche par catégorie, bénéficiaire, emplacement, note, auteur ou n° de pièce, et filtres par période (date de la dépense), catégorie, emplacement (ou « Dépenses globales uniquement »), mode de paiement, auteur, justificatif (avec ou sans fichier joint) et statut (comptées, à valider, refusées, annulées). « Réinitialiser les filtres » efface tout.",
       },
       {
         target: "expense-totals",
         title: "Totaux de la sélection",
-        text: "Nombre de dépenses et montants (total, espèces, autre) de toute la sélection, toutes pages confondues. Les dépenses annulées sont signalées à part et ne comptent pas dans les montants.",
+        text: "Nombre de dépenses et montants (total, espèces, autre) de toute la sélection, toutes pages confondues. Les dépenses annulées sont signalées à part et ne comptent pas dans les montants. Filtré sur un emplacement, le montant des dépenses globales (non comptées dans cet emplacement) est indiqué à part.",
       },
       {
         target: "expense-export",
