@@ -48,6 +48,9 @@ export type Expense = {
   note: string | null;
   createdBy: { id: string; name: string };
   createdAt: string;
+  cancelledAt: string | null;
+  cancelledBy: { id: string; name: string } | null;
+  cancelReason: string | null;
 };
 
 export type Category = { id: string; name: string; code: string; description: string | null; parentId: string | null };

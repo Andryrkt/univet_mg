@@ -629,7 +629,11 @@ export const guides: Guide[] = [
         text: "Catégorie, emplacement, montant, mode de paiement et note éventuelle. Une dépense en espèces est déduite de la caisse à sa prochaine clôture.",
       },
       { target: "search", title: "Rechercher", text: "Par catégorie, emplacement ou note." },
-      { target: "table", title: "Historique", text: "Toutes les dépenses enregistrées." },
+      {
+        target: "table",
+        title: "Historique",
+        text: "Toutes les dépenses enregistrées. « Annuler » retire une dépense saisie par erreur (motif obligatoire) : elle reste visible, barrée, mais ne compte plus. Un vendeur peut annuler ses propres dépenses le jour même, tant que la caisse n'est pas clôturée ; Admin et Modérateur, toujours.",
+      },
     ],
   },
   {

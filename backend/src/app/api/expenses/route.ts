@@ -26,6 +26,7 @@ export async function GET(request: Request) {
       category: true,
       location: true,
       createdBy: { select: { id: true, name: true } },
+      cancelledBy: { select: { id: true, name: true } },
     };
 
     if (pagination) {
