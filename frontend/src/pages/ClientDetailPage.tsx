@@ -8,6 +8,7 @@ import { Input } from "../components/ui/Input";
 import { Modal } from "../components/ui/Modal";
 import { PlusIcon } from "../components/ui/icons";
 import { isWalkInClient } from "../lib/clients";
+import { useAuth } from "../context/AuthContext";
 
 const emptyForm = { name: "", species: "", breed: "", notes: "" };
 
@@ -19,6 +20,11 @@ export function ClientDetailPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
+  const { user } = useAuth();
+  const canManage = user?.role === "ADMIN" || user?.role === "MODERATOR";
+  const [loyaltyInput, setLoyaltyInput] = useState("");
+  const [loyaltyEditing, setLoyaltyEditing] = useState(false);
+  const [loyaltySaving, setLoyaltySaving] = useState(false);
 
   async function load(showSpinner: boolean) {
     if (!id) return;
@@ -54,6 +60,22 @@ export function ClientDetailPage() {
     }
   }
 
+  // Client fidèle : remise en % accordée partout (null ou 0 = retirée).
+  async function saveLoyalty(percent: number | null) {
+    if (!id) return;
+    setLoyaltySaving(true);
+    setError(null);
+    try {
+      await api.patch(`/clients/${id}`, { loyaltyPercent: percent });
+      setLoyaltyEditing(false);
+      await load(false);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Erreur d'enregistrement");
+    } finally {
+      setLoyaltySaving(false);
+    }
+  }
+
   if (loading) return <p className="text-slate-400 dark:text-slate-500">Chargement…</p>;
   if (!client) return <p className="text-red-600 dark:text-red-400">Client introuvable</p>;
 
@@ -61,6 +83,7 @@ export function ClientDetailPage() {
   const unpaidSales = client.sales.filter((s) => !s.cancelledAt && Number(s.amountPaid) < Number(s.totalAmount));
   const due = unpaidSales.reduce((sum, s) => sum + Number(s.totalAmount) - Number(s.amountPaid), 0);
   const dueCount = unpaidSales.length;
+  const loyaltyPercent = Number(client.loyaltyPercent ?? 0) || 0;
 
   return (
     <div className="space-y-6">
@@ -85,6 +108,63 @@ export function ClientDetailPage() {
       </div>
 
       {error && <p className="rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
+
+      {!isWalkInClient(client.id) && (loyaltyPercent > 0 || canManage) && (
+        <div data-tour="client-loyalty" className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-semibold text-slate-900 dark:text-slate-100">Client fidèle</h2>
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                {loyaltyPercent > 0
+                  ? `${loyaltyPercent} % de remise sur ses achats, dans tous les emplacements (sauf si une promotion est plus avantageuse).`
+                  : "Pas de remise fidélité."}
+              </p>
+            </div>
+            {canManage && !loyaltyEditing && (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setLoyaltyInput(loyaltyPercent > 0 ? String(loyaltyPercent) : "");
+                  setLoyaltyEditing(true);
+                }}
+              >
+                {loyaltyPercent > 0 ? "Modifier" : "Marquer comme fidèle"}
+              </Button>
+            )}
+          </div>
+          {canManage && loyaltyEditing && (
+            <form
+              className="mt-3 flex flex-wrap items-end gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                saveLoyalty(Number(loyaltyInput) || null);
+              }}
+            >
+              <Input
+                label="Remise fidélité (%)"
+                type="number"
+                min="0.5"
+                max="100"
+                step="0.5"
+                required
+                value={loyaltyInput}
+                onChange={(e) => setLoyaltyInput(e.target.value)}
+              />
+              <Button type="submit" disabled={loyaltySaving}>
+                {loyaltySaving ? "Enregistrement…" : "Enregistrer"}
+              </Button>
+              {loyaltyPercent > 0 && (
+                <Button type="button" variant="secondary" disabled={loyaltySaving} onClick={() => saveLoyalty(null)}>
+                  Retirer
+                </Button>
+              )}
+              <Button type="button" variant="secondary" onClick={() => setLoyaltyEditing(false)}>
+                Annuler
+              </Button>
+            </form>
+          )}
+        </div>
+      )}
 
       <div data-tour="client-animals" className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
         <div className="mb-3 flex items-center justify-between">

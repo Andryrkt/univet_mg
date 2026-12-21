@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireUser, requireRole, handleApiError } from "@/lib/api-helpers";
 import { WALK_IN_CLIENT_ID, assertNotWalkInClient } from "@/lib/walk-in-client";
@@ -34,15 +35,26 @@ export async function PATCH(request: Request, { params }: { params: { id: string
     assertNotWalkInClient(params.id, "le modifier");
     const body = await request.json();
 
-    const client = await prisma.client.update({
-      where: { id: params.id },
-      data: {
-        name: body.name,
-        phone: body.phone,
-        email: body.email ?? null,
-        address: body.address ?? null,
-      },
-    });
+    // Seuls les champs envoyés sont modifiés (la fiche ou la seule fidélité).
+    const data: Prisma.ClientUpdateInput = {};
+    if ("name" in body) data.name = body.name;
+    if ("phone" in body) data.phone = body.phone;
+    if ("email" in body) data.email = body.email || null;
+    if ("address" in body) data.address = body.address || null;
+    if ("loyaltyPercent" in body) {
+      const raw = body.loyaltyPercent;
+      if (raw === null || raw === "" || Number(raw) === 0) {
+        data.loyaltyPercent = null;
+      } else {
+        const percent = Number(raw);
+        if (!Number.isFinite(percent) || percent <= 0 || percent > 100) {
+          return NextResponse.json({ error: "La remise fidélité doit être comprise entre 0 et 100 %" }, { status: 400 });
+        }
+        data.loyaltyPercent = percent;
+      }
+    }
+
+    const client = await prisma.client.update({ where: { id: params.id }, data });
     return NextResponse.json(client);
   } catch (error) {
     return handleApiError(error);

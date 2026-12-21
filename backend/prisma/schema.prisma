@@ -36,6 +36,14 @@ enum PaymentStatus {
   UNPAID
 }
 
+// Origine de la remise appliquée à une ligne de vente (la plus avantageuse
+// pour le client est retenue, sans cumul).
+enum SaleDiscountSource {
+  PROMOTION
+  LOYALTY
+  MANUAL
+}
+
 enum PaymentMethod {
   CASH
   OTHER
@@ -61,6 +69,7 @@ model User {
   payments              Payment[]
   cancelledSales        Sale[]          @relation("SaleCancelledBy")
   saleReturns           SaleReturn[]
+  promotions            Promotion[]
   openedCashSessions    CashSession[]   @relation("CashSessionOpenedBy")
   closedCashSessions    CashSession[]   @relation("CashSessionClosedBy")
   expenses              Expense[]
@@ -111,6 +120,7 @@ model Location {
   batches        ProductBatch[]
   cashSessions   CashSession[]
   expenses       Expense[]
+  promotions     Promotion[]
 }
 
 // Session de caisse : montant d'ouverture déclaré par un vendeur, comparé au
@@ -194,6 +204,7 @@ model Product {
   stocks             ProductStock[]
   stockTransfers     StockTransfer[]
   batches            ProductBatch[]
+  promotionItems     PromotionItem[]
 }
 
 // Lot reçu à une date de péremption donnée, à un emplacement donné. Permet le
@@ -237,6 +248,8 @@ model ProductSellUnit {
   sellingPrice     Decimal  @db.Decimal(10, 2)
   createdAt        DateTime @default(now())
 
+  promotionItems PromotionItem[]
+
   @@unique([productId, unitId])
 }
 
@@ -246,6 +259,8 @@ model Client {
   phone     String
   email     String?
   address   String?
+  // Client fidèle : remise en % accordée sur ses achats, partout (null = non).
+  loyaltyPercent Decimal? @db.Decimal(5, 2)
   createdAt DateTime @default(now())
 
   animals Animal[]
@@ -371,12 +386,17 @@ model SaleItem {
   product   Product @relation(fields: [productId], references: [id])
   // Quantité et sous-total conservés par le client (retours déduits) ;
   // baseQuantity = même quantité en unité de stock du produit.
+  // listUnitPrice = prix catalogue ; unitPrice = prix réellement facturé
+  // après la remise de ligne (promotion, fidélité ou remise manuelle).
   quantity         Int
   unitLabel        String
-  unitPrice        Decimal @db.Decimal(10, 2)
-  subtotal         Decimal @db.Decimal(10, 2)
+  listUnitPrice    Decimal             @db.Decimal(10, 2)
+  unitPrice        Decimal             @db.Decimal(10, 2)
+  subtotal         Decimal             @db.Decimal(10, 2)
+  discountSource   SaleDiscountSource?
+  discountLabel    String?
   baseQuantity     Int
-  returnedQuantity Int     @default(0)
+  returnedQuantity Int                 @default(0)
 
   returnItems SaleReturnItem[]
 }
@@ -455,5 +475,39 @@ model ClinicSettings {
   email           String?
   expiryAlertDays Int      @default(90)
   slowMovingDays  Int      @default(30)
+  // Remise manuelle maximale (en %) qu'un vendeur peut accorder.
+  sellerMaxDiscountPercent Int @default(10)
   updatedAt       DateTime @updatedAt
+}
+
+// Promotion : remise sur des produits pendant une période (dates incluses),
+// sur un emplacement ou partout. Créée par un admin ou un modérateur.
+model Promotion {
+  id          String    @id @default(cuid())
+  name        String
+  startsAt    DateTime
+  endsAt      DateTime
+  locationId  String?
+  location    Location? @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  isActive    Boolean   @default(true)
+  createdById String
+  createdBy   User      @relation(fields: [createdById], references: [id])
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  items PromotionItem[]
+}
+
+// Produit en promotion : percent (toutes unités si sellUnitId est vide) ou
+// prix promo pour une unité (sellUnitId vide = unité de stock).
+model PromotionItem {
+  id          String           @id @default(cuid())
+  promotionId String
+  promotion   Promotion        @relation(fields: [promotionId], references: [id], onDelete: Cascade)
+  productId   String
+  product     Product          @relation(fields: [productId], references: [id], onDelete: Cascade)
+  sellUnitId  String?
+  sellUnit    ProductSellUnit? @relation(fields: [sellUnitId], references: [id], onDelete: Cascade)
+  percent     Decimal?         @db.Decimal(5, 2)
+  price       Decimal?         @db.Decimal(10, 2)
 }

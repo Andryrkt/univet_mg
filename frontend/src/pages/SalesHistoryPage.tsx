@@ -15,6 +15,7 @@ import { useAuth } from "../context/AuthContext";
 import { buildSellOptions } from "./SalesPage";
 import { TableContainer } from "../components/ui/TableContainer";
 import { isWalkInClient } from "../lib/clients";
+import { discountSourceClass, discountSourceLabel } from "../lib/pricing";
 
 const PAGE_SIZE = 20;
 
@@ -282,6 +283,7 @@ export function SalesHistoryPage() {
     setAddError(null);
     try {
       const updated = await api.post<Sale>(`/sales/${selected.id}/items`, {
+        tzOffset: new Date().getTimezoneOffset(),
         items: [{ productId: selectedAddOption.productId, sellUnitId: selectedAddOption.sellUnitId, quantity }],
         amountPaid,
         method: addPaymentMode !== "unpaid" ? addPaymentMethod : undefined,
@@ -629,6 +631,14 @@ export function SalesHistoryPage() {
                     {item.returnedQuantity > 0 && (
                       <span className="ml-2 text-xs text-slate-500 dark:text-slate-400">
                         ({item.returnedQuantity} retourné{item.returnedQuantity > 1 ? "s" : ""})
+                      </span>
+                    )}
+                    {item.discountSource && (
+                      <span className="block text-xs text-slate-500 dark:text-slate-400">
+                        <span className={`mr-1 rounded-full px-1.5 py-0.5 font-medium ${discountSourceClass[item.discountSource]}`}>
+                          {discountSourceLabel[item.discountSource]}
+                        </span>
+                        {item.discountLabel} · {formatAmount(item.unitPrice)} Ar au lieu de {formatAmount(item.listUnitPrice)} Ar
                       </span>
                     )}
                   </span>

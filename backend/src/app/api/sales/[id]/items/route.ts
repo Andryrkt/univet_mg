@@ -1,13 +1,16 @@
 import { NextResponse } from "next/server";
-import { Prisma } from "@prisma/client";
+import { Prisma, type SaleDiscountSource } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { saleDetailInclude } from "@/lib/sale-include";
 import { requireRole, ApiError, handleApiError } from "@/lib/api-helpers";
 import { consumeBatchesFefo, getExpiredQuantity } from "@/lib/stock-batches";
 import { requireOpenCashSession } from "@/lib/open-cash-session";
 import { WALK_IN_CLIENT_ID } from "@/lib/walk-in-client";
+import { loadPricingContext, parseManualPercent, priceLine } from "@/lib/sale-pricing";
+import { parseTzOffset } from "@/lib/local-day";
 
-type SaleItemInput = { productId: string; quantity: number; sellUnitId?: string };
+// discountPercent : remise manuelle sur la ligne (plafonnée pour un vendeur).
+type SaleItemInput = { productId: string; quantity: number; sellUnitId?: string; discountPercent?: number };
 
 export async function POST(request: Request, { params }: { params: { id: string } }) {
   try {
@@ -39,10 +42,20 @@ export async function POST(request: Request, { params }: { params: { id: string 
         productId: string;
         quantity: number;
         unitLabel: string;
+        listUnitPrice: Prisma.Decimal;
         unitPrice: Prisma.Decimal;
         subtotal: Prisma.Decimal;
+        discountSource: SaleDiscountSource | null;
+        discountLabel: string | null;
         baseQuantity: number;
       }[] = [];
+      // Promotions du jour, fidélité du client, plafond de remise du vendeur.
+      const pricing = await loadPricingContext(tx, {
+        clientId: existingSale.clientId,
+        locationId: existingSale.locationId,
+        tzOffset: parseTzOffset(body.tzOffset === undefined || body.tzOffset === null ? null : String(body.tzOffset)),
+        role: user.role,
+      });
       const stockUpdates: { productId: string; baseQuantity: number }[] = [];
 
       for (const item of items) {
@@ -55,7 +68,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
         }
 
         let conversionFactor = 1;
-        let unitPrice = product.sellingPrice;
+        let listUnitPrice = product.sellingPrice;
         let unitLabel = product.unit.symbol ?? product.unit.name;
 
         if (item.sellUnitId) {
@@ -64,11 +77,17 @@ export async function POST(request: Request, { params }: { params: { id: string 
             throw new ApiError(400, `Unité de vente invalide pour "${product.name}"`);
           }
           conversionFactor = sellUnit.conversionFactor;
-          unitPrice = sellUnit.sellingPrice;
+          listUnitPrice = sellUnit.sellingPrice;
           unitLabel = sellUnit.unit.symbol ?? sellUnit.unit.name;
         }
 
         const baseQuantity = item.quantity * conversionFactor;
+        const { unitPrice, discountSource, discountLabel } = priceLine(pricing, {
+          productId: item.productId,
+          sellUnitId: item.sellUnitId ?? null,
+          listUnitPrice,
+          manualPercent: parseManualPercent(pricing, item.discountPercent, `« ${product.name} »`),
+        });
 
         const stock = await tx.productStock.findUnique({
           where: { productId_locationId: { productId: item.productId, locationId: existingSale.locationId } },
@@ -87,7 +106,17 @@ export async function POST(request: Request, { params }: { params: { id: string 
 
         const subtotal = unitPrice.mul(item.quantity);
         addedAmount = addedAmount.add(subtotal);
-        saleItemsData.push({ productId: item.productId, quantity: item.quantity, unitLabel, unitPrice, subtotal, baseQuantity });
+        saleItemsData.push({
+          productId: item.productId,
+          quantity: item.quantity,
+          unitLabel,
+          listUnitPrice,
+          unitPrice,
+          subtotal,
+          discountSource,
+          discountLabel,
+          baseQuantity,
+        });
         stockUpdates.push({ productId: item.productId, baseQuantity });
       }
 

@@ -132,6 +132,8 @@ export type Client = {
   phone: string;
   email: string | null;
   address: string | null;
+  // Client fidèle : remise en % sur ses achats (null = non).
+  loyaltyPercent?: string | null;
   animals: Animal[];
 };
 
@@ -165,8 +167,12 @@ export type SaleItem = {
   product: Product;
   quantity: number;
   unitLabel: string;
+  // listUnitPrice = prix catalogue ; unitPrice = prix facturé après la remise de ligne.
+  listUnitPrice: string;
   unitPrice: string;
   subtotal: string;
+  discountSource: "PROMOTION" | "LOYALTY" | "MANUAL" | null;
+  discountLabel: string | null;
   // Quantité rapportée par le client (déjà déduite de quantity et subtotal).
   returnedQuantity: number;
 };
@@ -259,7 +265,30 @@ export type ClinicSettings = {
   email: string | null;
   expiryAlertDays: number;
   slowMovingDays: number;
+  sellerMaxDiscountPercent: number;
   updatedAt: string;
+};
+
+export type PromotionItem = {
+  id: string;
+  productId: string;
+  sellUnitId: string | null;
+  percent: string | null;
+  price: string | null;
+  product: { id: string; name: string; sellingPrice: string; unit: { name: string; symbol: string | null } };
+  sellUnit: { id: string; sellingPrice: string; unit: { name: string; symbol: string | null } } | null;
+};
+
+export type Promotion = {
+  id: string;
+  name: string;
+  startsAt: string;
+  endsAt: string;
+  locationId: string | null;
+  location: { id: string; name: string } | null;
+  isActive: boolean;
+  createdBy: { id: string; name: string };
+  items: PromotionItem[];
 };
 
 export type ReceptionBatch = {

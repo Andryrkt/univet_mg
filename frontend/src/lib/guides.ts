@@ -344,6 +344,25 @@ export const guides: Guide[] = [
 
   // ── Ventes ───────────────────────────────────────────────────────────
   {
+    id: "promotions",
+    path: "/promotions",
+    title: "Promotions",
+    summary: "Baisser le prix de produits pendant une période.",
+    steps: [
+      { title: "Promotions", text: "Les promotions s'appliquent d'elles-mêmes au point de vente pendant leur période, dans l'emplacement choisi ou partout." },
+      {
+        target: "promotions-new",
+        title: "Nouvelle promotion",
+        text: "Nom, période (dates incluses), emplacement, puis les produits : une remise en % (toutes les unités ou une seule) ou un prix promo pour une unité.",
+      },
+      {
+        target: "table",
+        title: "La liste",
+        text: "État du jour : En cours, À venir, Terminée ou Désactivée. Désactivez une promotion pour la suspendre, modifiez-la ou supprimez-la ; les ventes déjà faites ne changent pas.",
+      },
+    ],
+  },
+  {
     id: "point-de-vente",
     path: "/ventes",
     title: "Point de vente",
@@ -440,6 +459,11 @@ export const guides: Guide[] = [
     howToOpen: "Cliquez sur le nom d'un client dans la page Clients.",
     steps: [
       { title: "Fiche client", text: "Les coordonnées du client, ses animaux et ses achats." },
+      {
+        target: "client-loyalty",
+        title: "Client fidèle",
+        text: "Admins et Modérateurs : « Marquer comme fidèle » avec un pourcentage. La remise s'applique ensuite d'office au point de vente, dans tous les emplacements, sauf si une promotion est plus avantageuse.",
+      },
       { target: "client-animals", title: "Animaux", text: "Ajoutez ses animaux : nom, espèce, race et notes." },
       {
         target: "client-purchases",

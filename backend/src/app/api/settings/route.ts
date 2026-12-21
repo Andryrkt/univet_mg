@@ -32,6 +32,7 @@ export async function PATCH(request: Request) {
 
     const expiryAlertDays = Number(body.expiryAlertDays);
     const slowMovingDays = Number(body.slowMovingDays);
+    const sellerMaxDiscountPercent = Number(body.sellerMaxDiscountPercent);
 
     const data = {
       name: body.name,
@@ -41,6 +42,8 @@ export async function PATCH(request: Request) {
       email: body.email || null,
       expiryAlertDays: Number.isFinite(expiryAlertDays) && expiryAlertDays > 0 ? expiryAlertDays : 90,
       slowMovingDays: Number.isFinite(slowMovingDays) && slowMovingDays > 0 ? slowMovingDays : 30,
+      sellerMaxDiscountPercent:
+        Number.isInteger(sellerMaxDiscountPercent) && sellerMaxDiscountPercent >= 0 && sellerMaxDiscountPercent <= 100 ? sellerMaxDiscountPercent : 10,
     };
 
     const settings = await prisma.clinicSettings.upsert({

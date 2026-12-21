@@ -113,6 +113,11 @@ export function SaleTicketPrintPage() {
               </span>
               <span>{formatAmount(item.subtotal)}</span>
             </div>
+            {item.discountLabel && Number(item.listUnitPrice) > Number(item.unitPrice) && (
+              <p className="pl-2">
+                {item.discountLabel} (au lieu de {formatAmount(item.listUnitPrice)})
+              </p>
+            )}
           </div>
         ))}
 

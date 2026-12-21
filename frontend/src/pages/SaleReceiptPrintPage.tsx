@@ -110,6 +110,11 @@ export function SaleReceiptPrintPage() {
               <tr key={item.id} className="border-b border-slate-200">
                 <td className="py-2 text-slate-700">
                   {item.product.name}
+                  {item.discountLabel && Number(item.listUnitPrice) > Number(item.unitPrice) && (
+                    <span className="block text-xs text-slate-500">
+                      {item.discountLabel} — prix normal {formatAmount(item.listUnitPrice)} Ar
+                    </span>
+                  )}
                   {item.returnedQuantity > 0 && (
                     <span className="block text-xs text-slate-500">
                       {item.returnedQuantity} {item.unitLabel} retourné{item.returnedQuantity > 1 ? "s" : ""}

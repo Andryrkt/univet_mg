@@ -14,6 +14,7 @@ export const guideTasks: GuideTask[] = [
       "Quand vous choisissez un client qui doit déjà de l'argent, le montant dû s'affiche en orange sous son nom. Avant une nouvelle vente à crédit ou partielle, l'application rappelle ce montant et demande confirmation. La fiche du client indique aussi son reste dû, vente par vente.",
       "Pour une vente à crédit ou partielle, ou pour suivre les achats d'un client, choisissez-le : tapez son nom ou son numéro de téléphone (034 12 345 67, 0341234567 et +261 34 12 345 67 le retrouvent tous). S'il n'existe pas, la liste propose « + Nouveau client » avec le nom ou le numéro tapé déjà rempli. Si le numéro saisi appartient déjà à un client, l'application le signale et propose de le choisir.",
       "Si le client a des animaux enregistrés sur sa fiche, choisissez l'« Animal concerné » (facultatif, choisi d'office s'il n'en a qu'un). L'animal apparaît dans l'historique, sur la facture et le ticket, et sur la fiche du client. Oublié ? Vous pouvez le changer ensuite dans le détail de la vente.",
+      "Remise sur un produit : saisissez un pourcentage dans la colonne « Remise » de la ligne. Les promotions en cours et la remise du client fidèle s'appliquent d'elles-mêmes (badge « Promo » ou « Fidélité », ancien prix barré). Sur chaque produit, seule la remise la plus avantageuse pour le client est retenue : elles ne se cumulent pas.",
       "Pour accorder une remise sur l'ensemble de la vente, cliquez sur « + Accorder une remise » sous le total : saisissez un montant en Ar ou un pourcentage, et un motif si besoin. Le total et le montant à payer sont recalculés ; la remise apparaît sur la facture, le ticket, dans le détail de la vente et dans l'export. En cas de retour de produits, la remise est répartie au prorata : le client n'est remboursé que de ce qu'il a réellement payé.",
       "Choisissez comment le client paie : Payé intégralement, Paiement partiel (le reste reste dû), ou à crédit s'il n'a pas de quoi payer maintenant.",
       "Si le client paie une partie par Mvola ou carte et le reste en espèces, choisissez « Mixte » : saisissez la part « Autre », la part en espèces est calculée (et le rendu si vous indiquez le montant reçu). Chaque part est comptée dans son mode à la clôture de caisse et apparaît sur la facture et le ticket.",
@@ -38,6 +39,17 @@ export const guideTasks: GuideTask[] = [
     content: [
       "Réservé aux Admins et Modérateurs. Dans le détail d'une vente (Historique des ventes), cliquez sur « Annuler cette vente ».",
       "Le stock vendu est automatiquement remis en stock. Si de l'argent avait déjà été encaissé, un rappel s'affiche pour penser au remboursement.",
+    ],
+  },
+  {
+    id: "remises",
+    title: "Remises, clients fidèles et promotions",
+    content: [
+      "Trois remises peuvent baisser le prix d'un produit : une promotion en cours, la remise fidélité du client et une remise manuelle saisie au point de vente. Elles ne se cumulent pas : sur chaque ligne, la plus avantageuse pour le client est appliquée. Une remise sur l'ensemble de la vente peut s'y ajouter.",
+      "Client fidèle (Admins et Modérateurs) : sur la fiche du client, « Marquer comme fidèle » et indiquez son pourcentage. Dès qu'un vendeur choisit ce client au point de vente, un encadré « Client fidèle : X % de remise » s'affiche et la remise s'applique dans tous les emplacements. Les clients fidèles portent un badge dans la liste des clients.",
+      "Promotions (Admins et Modérateurs) : menu Ventes → « Promotions ». Donnez un nom, une période (dates incluses), un emplacement ou tous, puis les produits : soit une remise en %, pour toutes les unités ou une seule, soit un prix promo pour une unité. Une promotion peut être désactivée sans être supprimée. La supprimer ne change pas les ventes déjà faites.",
+      "Remise manuelle : un vendeur peut accorder au plus le pourcentage réglé dans Paramètres → « Remise maximale d'un vendeur » (10 % par défaut), sur un produit comme sur l'ensemble de la vente. Les Admins et Modérateurs n'ont pas de limite.",
+      "Chaque ligne garde son prix normal, son prix facturé et l'origine de la remise : visibles dans le détail de la vente, sur la facture, le ticket et dans l'export.",
     ],
   },
   {
@@ -162,6 +174,8 @@ export const guideTasks: GuideTask[] = [
           "Voir, encaisser, ajouter des produits — pas d'annulation",
         ],
         ["Caisse (ouvrir, clôturer)", "Oui", "Oui", "Oui"],
+        ["Promotions, client fidèle", "Complet", "Complet", "Non (appliqués automatiquement à ses ventes)"],
+        ["Remise manuelle", "Sans limite", "Sans limite", "Jusqu'au plafond réglé dans Paramètres"],
         [
           "Clients et animaux",
           "Complet",

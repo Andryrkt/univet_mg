@@ -16,6 +16,8 @@ import { WALK_IN_CLIENT_ID, isWalkInClient, walkInFirst } from "../lib/clients";
 import { findClientWithPhone, looksLikePhone, phoneSearchKey } from "../lib/search";
 import { clearCartDraft, loadCartDraft, saveCartDraft } from "../lib/cart-draft";
 import { useAuth } from "../context/AuthContext";
+import { useSettings } from "../context/SettingsContext";
+import { priceLine, discountSourceClass, discountSourceLabel, type ActivePromotion } from "../lib/pricing";
 
 const emptyClientForm = { name: "", phone: "", email: "", address: "" };
 
@@ -32,7 +34,8 @@ export type SellOption = {
   expiredQuantity: number;
 };
 
-type CartLine = { key: string; quantity: number };
+// discountPercent : remise manuelle sur la ligne, en % (texte saisi).
+type CartLine = { key: string; quantity: number; discountPercent?: string };
 
 type LastSale = { id: string; total: number; amountPaid: number; change: number; clientName: string; ticketOpened: boolean };
 
@@ -79,6 +82,12 @@ export function SalesPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const userId = user?.id;
+  const { settings } = useSettings();
+  // Remise manuelle maximale d'un vendeur (admin et modérateur : sans limite).
+  const isSeller = user?.role === "SELLER";
+  const sellerCap = settings?.sellerMaxDiscountPercent ?? 10;
+  // Produits en promotion aujourd'hui à l'emplacement choisi.
+  const [promotions, setPromotions] = useState<ActivePromotion[]>([]);
   // Brouillon restauré au chargement (nombre de lignes reprises), et garde pour
   // ne rien enregistrer avant cette restauration.
   const [restoredLines, setRestoredLines] = useState(0);
@@ -156,6 +165,26 @@ export function SalesPage() {
       .catch((e) => setError(e instanceof ApiError ? e.message : "Erreur de chargement"))
       .finally(() => setLoading(false));
   }, [userId]);
+
+  useEffect(() => {
+    if (!locationId) {
+      setPromotions([]);
+      return;
+    }
+    let cancelled = false;
+    api
+      .get<ActivePromotion[]>(`/promotions/active?locationId=${encodeURIComponent(locationId)}&tzOffset=${new Date().getTimezoneOffset()}`)
+      .then((items) => {
+        if (!cancelled) setPromotions(items);
+      })
+      .catch(() => {
+        // Aperçu seulement : le serveur applique de toute façon les promotions.
+        if (!cancelled) setPromotions([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [locationId]);
 
   // Enregistre le panier à chaque changement ; panier vide sans remise =
   // brouillon effacé.
@@ -249,14 +278,37 @@ export function SalesPage() {
     setCart((prev) => prev.filter((l) => l.key !== key));
   }
 
+  function updateLineDiscount(key: string, value: string) {
+    setCart((prev) => prev.map((l) => (l.key === key ? { ...l, discountPercent: value } : l)));
+  }
+
+  // Prix de chaque ligne : meilleure remise entre promotion, fidélité et remise manuelle.
+  const selectedClient = clients.find((c) => c.id === clientId);
+  const loyaltyPercent = Number(selectedClient?.loyaltyPercent ?? 0) || 0;
+  function linePrice(line: CartLine, option: SellOption) {
+    return priceLine(
+      { promotions, loyaltyPercent },
+      {
+        productId: option.productId,
+        sellUnitId: option.sellUnitId ?? null,
+        listUnitPrice: option.unitPrice,
+        manualPercent: Number(line.discountPercent) || 0,
+      }
+    );
+  }
+  const lineDiscountError = cart.some((l) => {
+    const pct = Number(l.discountPercent) || 0;
+    return pct < 0 || pct > 100 || (isSeller && pct > sellerCap);
+  });
   const itemsTotal = cart.reduce((sum, line) => {
     const option = options.find((o) => o.key === line.key);
-    return sum + (option ? option.unitPrice * line.quantity : 0);
+    return sum + (option ? linePrice(line, option).unitPrice * line.quantity : 0);
   }, 0);
   // Remise saisie en Ar ou en % de la somme des produits (arrondie à l'ariary).
   const discountInput = Number(discountValue) || 0;
   const discount = Math.max(0, discountMode === "percent" ? Math.round((itemsTotal * discountInput) / 100) : discountInput);
-  const discountTooHigh = discount > itemsTotal || (discountMode === "percent" && discountInput > 100);
+  const discountOverSellerCap = isSeller && discount > Math.round((itemsTotal * sellerCap) / 100);
+  const discountTooHigh = discount > itemsTotal || (discountMode === "percent" && discountInput > 100) || discountOverSellerCap;
   const total = Math.max(0, itemsTotal - discount);
 
   const amountPaid =
@@ -272,7 +324,15 @@ export function SalesPage() {
   async function handleSubmit() {
     if (!clientId || !locationId || cart.length === 0) return;
     if (discountTooHigh) {
-      setError("La remise ne peut pas dépasser le montant des produits");
+      setError(
+        discountOverSellerCap
+          ? `Un vendeur peut accorder au plus ${sellerCap} % de remise sur la vente`
+          : "La remise ne peut pas dépasser le montant des produits"
+      );
+      return;
+    }
+    if (lineDiscountError) {
+      setError(isSeller ? `Remise par produit : entre 0 et ${sellerCap} % pour un vendeur` : "Remise par produit : entre 0 et 100 %");
       return;
     }
     if (paymentMode === "partial" && (amountPaid <= 0 || amountPaid >= total)) {
@@ -326,9 +386,16 @@ export function SalesPage() {
               cashReceived:
                 paymentMode === "full" && paymentMethod === "CASH" && cashReceived ? Number(cashReceived) : undefined,
             }),
+        tzOffset: new Date().getTimezoneOffset(),
         items: cart.map((l) => {
           const option = options.find((o) => o.key === l.key)!;
-          return { productId: option.productId, sellUnitId: option.sellUnitId, quantity: l.quantity };
+          const discountPercent = Number(l.discountPercent) || 0;
+          return {
+            productId: option.productId,
+            sellUnitId: option.sellUnitId,
+            quantity: l.quantity,
+            discountPercent: discountPercent > 0 ? discountPercent : undefined,
+          };
         }),
       });
       if (userId) clearCartDraft(userId);
@@ -522,6 +589,14 @@ export function SalesPage() {
                 <th className="px-4 py-2 text-left font-medium text-slate-600 dark:text-slate-400">Produit</th>
                 <th className="px-4 py-2 text-right font-medium text-slate-600 dark:text-slate-400">PU</th>
                 <th className="px-4 py-2 text-right font-medium text-slate-600 dark:text-slate-400">Qté</th>
+                <th className="px-4 py-2 text-right font-medium text-slate-600 dark:text-slate-400">
+                  <span className="inline-flex items-center gap-1">
+                    Remise
+                    <HelpTooltip
+                      text={`Remise en % sur ce produit${isSeller ? ` (au plus ${sellerCap} % pour un vendeur)` : ""}. Si une promotion ou la remise fidélité du client est plus avantageuse, c'est elle qui s'applique : les remises ne se cumulent pas.`}
+                    />
+                  </span>
+                </th>
                 <th className="px-4 py-2 text-right font-medium text-slate-600 dark:text-slate-400">Sous-total</th>
                 <th className="px-4 py-2" />
               </tr>
@@ -529,7 +604,7 @@ export function SalesPage() {
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {cart.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-6 text-center text-slate-400 dark:text-slate-500">
+                  <td colSpan={6} className="px-4 py-6 text-center text-slate-400 dark:text-slate-500">
                     Panier vide
                   </td>
                 </tr>
@@ -537,12 +612,25 @@ export function SalesPage() {
                 cart.map((line) => {
                   const option = options.find((o) => o.key === line.key);
                   if (!option) return null;
+                  const price = linePrice(line, option);
+                  const lineDiscount = Number(line.discountPercent) || 0;
+                  const lineDiscountBad = lineDiscount < 0 || lineDiscount > 100 || (isSeller && lineDiscount > sellerCap);
                   return (
                     <tr key={line.key} className="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50">
                       <td className="px-4 py-2 text-slate-700 dark:text-slate-300">
                         {option.productName} <span className="text-xs text-slate-400 dark:text-slate-500">({option.unitLabel})</span>
+                        {price.source && (
+                          <span className={`ml-2 rounded-full px-2 py-0.5 text-xs font-medium ${discountSourceClass[price.source]}`} title={price.label ?? undefined}>
+                            {price.source === "PROMOTION" ? `${discountSourceLabel.PROMOTION} : ${price.label}` : discountSourceLabel[price.source]}
+                          </span>
+                        )}
                       </td>
-                      <td className="px-4 py-2 text-right text-slate-700 dark:text-slate-300">{formatAmount(option.unitPrice)}</td>
+                      <td className="px-4 py-2 text-right text-slate-700 dark:text-slate-300">
+                        {price.unitPrice < option.unitPrice && (
+                          <span className="mr-1 text-xs text-slate-400 line-through dark:text-slate-500">{formatAmount(option.unitPrice)}</span>
+                        )}
+                        {formatAmount(price.unitPrice)}
+                      </td>
                       <td className="px-4 py-2 text-right">
                         <input
                           type="number"
@@ -553,8 +641,26 @@ export function SalesPage() {
                           className="w-16 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-right text-sm text-slate-900 dark:text-slate-100"
                         />
                       </td>
+                      <td className="px-4 py-2 text-right">
+                        <input
+                          type="number"
+                          min="0"
+                          max={isSeller ? sellerCap : 100}
+                          step="1"
+                          inputMode="decimal"
+                          placeholder="0"
+                          aria-label={`Remise en % sur ${option.productName}`}
+                          aria-invalid={lineDiscountBad}
+                          value={line.discountPercent ?? ""}
+                          onChange={(e) => updateLineDiscount(line.key, e.target.value)}
+                          className={`w-16 rounded border bg-white px-2 py-1 text-right text-sm text-slate-900 dark:bg-slate-900 dark:text-slate-100 ${
+                            lineDiscountBad ? "border-red-500" : "border-slate-300 dark:border-slate-700"
+                          }`}
+                        />
+                        <span className="ml-1 text-xs text-slate-400">%</span>
+                      </td>
                       <td className="px-4 py-2 text-right text-slate-700 dark:text-slate-300">
-                        {formatAmount(option.unitPrice * line.quantity)}
+                        {formatAmount(price.unitPrice * line.quantity)}
                       </td>
                       <td className="px-4 py-2">
                         <div className="flex items-center justify-end">
@@ -601,6 +707,12 @@ export function SalesPage() {
               </option>
             ))}
           </Select>
+          {loyaltyPercent > 0 && (
+            <div className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-800 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-200">
+              <p className="font-medium">Client fidèle : {loyaltyPercent} % de remise</p>
+              <p className="text-xs">Appliquée automatiquement sur chaque produit, sauf si une promotion est plus avantageuse.</p>
+            </div>
+          )}
           {clientAnimals.length > 0 && (
             <Select label="Animal concerné (facultatif)" value={animalId} onChange={(e) => setAnimalId(e.target.value)}>
               <option value="">Aucun en particulier</option>
@@ -690,7 +802,11 @@ export function SalesPage() {
                 </div>
               </div>
               {discountTooHigh && (
-                <p className="text-sm text-red-600 dark:text-red-400">La remise ne peut pas dépasser le montant des produits.</p>
+                <p className="text-sm text-red-600 dark:text-red-400">
+                  {discountOverSellerCap
+                    ? `Un vendeur peut accorder au plus ${sellerCap} % de remise sur la vente.`
+                    : "La remise ne peut pas dépasser le montant des produits."}
+                </p>
               )}
               <Input label="Motif (facultatif)" value={discountReason} onChange={(e) => setDiscountReason(e.target.value)} placeholder="Client fidèle, geste commercial…" />
               <button
@@ -836,7 +952,7 @@ export function SalesPage() {
           </div>
 
           {error && <p className="rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
-          <Button className="w-full" onClick={handleSubmit} disabled={saving || !clientId || !locationId || cart.length === 0 || cashOpen !== true || discountTooHigh}>
+          <Button className="w-full" onClick={handleSubmit} disabled={saving || !clientId || !locationId || cart.length === 0 || cashOpen !== true || discountTooHigh || lineDiscountError}>
             {saving ? "Validation…" : "Valider la vente"}
           </Button>
         </div>
