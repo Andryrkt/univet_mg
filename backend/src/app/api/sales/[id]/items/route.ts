@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireRole, ApiError, handleApiError } from "@/lib/api-helpers";
 import { consumeBatchesFefo, getExpiredQuantity } from "@/lib/stock-batches";
 import { requireOpenCashSession } from "@/lib/open-cash-session";
+import { WALK_IN_CLIENT_ID } from "@/lib/walk-in-client";
 
 type SaleItemInput = { productId: string; quantity: number; sellUnitId?: string };
 
@@ -95,6 +96,9 @@ export async function POST(request: Request, { params }: { params: { id: string 
           : new Prisma.Decimal(body.amountPaid);
       if (additionalPaid.lessThan(0) || additionalPaid.greaterThan(addedAmount)) {
         throw new ApiError(400, "Le montant payé pour cet ajout doit être compris entre 0 et le montant ajouté");
+      }
+      if (existingSale.clientId === WALK_IN_CLIENT_ID && additionalPaid.lessThan(addedAmount)) {
+        throw new ApiError(400, "Une vente à crédit ou partiellement payée doit être rattachée à un vrai client, pas au « Client de passage »");
       }
       const newAmountPaid = existingSale.amountPaid.add(additionalPaid);
       const paymentStatus = newAmountPaid.greaterThanOrEqualTo(newTotalAmount)

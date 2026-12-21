@@ -12,6 +12,7 @@ import { IconButton } from "../components/ui/IconButton";
 import { HelpTooltip } from "../components/ui/HelpTooltip";
 import { formatAmount } from "../lib/format";
 import { expiredQuantity } from "../lib/expiry";
+import { WALK_IN_CLIENT_ID, isWalkInClient, walkInFirst } from "../lib/clients";
 
 const emptyClientForm = { name: "", phone: "", email: "", address: "" };
 
@@ -90,7 +91,9 @@ export function SalesPage() {
   useEffect(() => {
     Promise.all([api.get<Client[]>("/clients"), api.get<Product[]>("/products"), api.get<Location[]>("/locations")])
       .then(([c, p, l]) => {
-        setClients(c);
+        setClients(walkInFirst(c));
+        // Par défaut : client de passage (vente au comptoir sans fiche).
+        if (c.some((cl) => isWalkInClient(cl.id))) setClientId(WALK_IN_CLIENT_ID);
         setProducts(p.filter((pr) => pr.isActive));
         const activeLocations = l.filter((loc) => loc.isActive);
         setLocations(activeLocations);
@@ -197,6 +200,15 @@ export function SalesPage() {
     }
   }
 
+  const walkIn = isWalkInClient(clientId);
+
+  // Un reste dû doit être rattaché à un vrai client : passer au client de
+  // passage remet le paiement sur « Payé intégralement ».
+  function changeClient(newClientId: string) {
+    setClientId(newClientId);
+    if (isWalkInClient(newClientId)) setPaymentMode("full");
+  }
+
   function openClientModal() {
     setClientForm(emptyClientForm);
     setClientError(null);
@@ -213,7 +225,7 @@ export function SalesPage() {
         email: clientForm.email || null,
         address: clientForm.address || null,
       });
-      setClients((prev) => [...prev, newClient]);
+      setClients((prev) => walkInFirst([...prev, newClient]));
       setClientId(newClient.id);
       setClientModalOpen(false);
     } catch (e) {
@@ -358,11 +370,11 @@ export function SalesPage() {
               Nouveau client
             </button>
           </div>
-          <Select label="Client" required value={clientId} onChange={(e) => setClientId(e.target.value)}>
+          <Select label="Client" required value={clientId} onChange={(e) => changeClient(e.target.value)}>
             <option value="">Sélectionner…</option>
             {clients.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.name} — {c.phone}
+                {isWalkInClient(c.id) ? "Client de passage (sans fiche)" : `${c.name} — ${c.phone}`}
               </option>
             ))}
           </Select>
@@ -395,6 +407,7 @@ export function SalesPage() {
                   name="paymentMode"
                   checked={paymentMode === "partial"}
                   onChange={() => setPaymentMode("partial")}
+                  disabled={walkIn}
                 />
                 Paiement partiel (reste dû)
               </label>
@@ -404,10 +417,16 @@ export function SalesPage() {
                   name="paymentMode"
                   checked={paymentMode === "unpaid"}
                   onChange={() => setPaymentMode("unpaid")}
+                  disabled={walkIn}
                 />
                 Client sans porte-monnaie — à crédit
               </label>
             </div>
+            {walkIn && (
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Le client de passage paie intégralement. Pour une vente à crédit ou partielle, choisissez ou créez le client.
+              </p>
+            )}
             {paymentMode === "partial" && (
               <AmountInput
                 label="Montant payé maintenant"

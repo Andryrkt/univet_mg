@@ -14,6 +14,7 @@ import { HelpTooltip } from "../components/ui/HelpTooltip";
 import { useAuth } from "../context/AuthContext";
 import { buildSellOptions } from "./SalesPage";
 import { TableContainer } from "../components/ui/TableContainer";
+import { isWalkInClient } from "../lib/clients";
 
 const PAGE_SIZE = 20;
 
@@ -535,6 +536,7 @@ export function SalesHistoryPage() {
                           name="addPaymentMode"
                           checked={addPaymentMode === "partial"}
                           onChange={() => setAddPaymentMode("partial")}
+                          disabled={isWalkInClient(selected.clientId)}
                         />
                         Paiement partiel
                       </label>
@@ -544,10 +546,16 @@ export function SalesHistoryPage() {
                           name="addPaymentMode"
                           checked={addPaymentMode === "unpaid"}
                           onChange={() => setAddPaymentMode("unpaid")}
+                          disabled={isWalkInClient(selected.clientId)}
                         />
                         À crédit
                       </label>
                     </div>
+                    {isWalkInClient(selected.clientId) && (
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Vente au client de passage : l'ajout doit être payé intégralement.
+                      </p>
+                    )}
                     {addPaymentMode === "partial" && (
                       <AmountInput
                         label="Montant payé maintenant"

@@ -1,13 +1,23 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireUser, requireRole, handleApiError } from "@/lib/api-helpers";
+import { WALK_IN_CLIENT_ID, assertNotWalkInClient } from "@/lib/walk-in-client";
 
 export async function GET(request: Request, { params }: { params: { id: string } }) {
   try {
     await requireUser(request);
     const client = await prisma.client.findUnique({
       where: { id: params.id },
-      include: { animals: true, sales: { include: { items: true }, orderBy: { createdAt: "desc" } } },
+      include: {
+        animals: true,
+        // Le client de passage cumule toutes les ventes au comptoir : on n'en
+        // renvoie que les plus récentes.
+        sales: {
+          include: { items: true },
+          orderBy: { createdAt: "desc" },
+          ...(params.id === WALK_IN_CLIENT_ID ? { take: 50 } : {}),
+        },
+      },
     });
     if (!client) {
       return NextResponse.json({ error: "Client introuvable" }, { status: 404 });
@@ -21,6 +31,7 @@ export async function GET(request: Request, { params }: { params: { id: string }
 export async function PATCH(request: Request, { params }: { params: { id: string } }) {
   try {
     await requireRole(request, ["ADMIN", "MODERATOR"]);
+    assertNotWalkInClient(params.id, "le modifier");
     const body = await request.json();
 
     const client = await prisma.client.update({
@@ -41,6 +52,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
 export async function DELETE(request: Request, { params }: { params: { id: string } }) {
   try {
     await requireRole(request, ["ADMIN", "MODERATOR"]);
+    assertNotWalkInClient(params.id, "le supprimer");
     await prisma.client.delete({ where: { id: params.id } });
     return NextResponse.json({ ok: true });
   } catch (error) {

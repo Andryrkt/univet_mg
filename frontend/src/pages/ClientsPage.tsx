@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
+import { isWalkInClient, walkInFirst } from "../lib/clients";
 import { api, ApiError } from "../lib/api";
 import type { Client } from "../lib/types";
 import { Button } from "../components/ui/Button";
@@ -24,7 +25,7 @@ export function ClientsPage() {
 
   async function load() {
     try {
-      setClients(await api.get<Client[]>("/clients"));
+      setClients(walkInFirst(await api.get<Client[]>("/clients")));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Erreur de chargement");
     } finally {
@@ -101,8 +102,13 @@ export function ClientsPage() {
                     <Link to={`/clients/${c.id}`} className="font-medium text-slate-900 dark:text-slate-100 hover:underline">
                       {c.name}
                     </Link>
+                    {isWalkInClient(c.id) && (
+                      <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                        ventes sans fiche
+                      </span>
+                    )}
                   </td>
-                  <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{c.phone}</td>
+                  <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{c.phone || "—"}</td>
                   <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{c.email ?? "—"}</td>
                   <td className="px-4 py-2 text-right text-slate-700 dark:text-slate-300">{c.animals.length}</td>
                 </tr>

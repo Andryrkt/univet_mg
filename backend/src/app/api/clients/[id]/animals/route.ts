@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireUser, handleApiError } from "@/lib/api-helpers";
+import { assertNotWalkInClient } from "@/lib/walk-in-client";
 
 export async function POST(request: Request, { params }: { params: { id: string } }) {
   try {
     // ADMIN, MODERATOR et SELLER peuvent tous enregistrer un animal (nécessaire au point de vente)
     await requireUser(request);
+    assertNotWalkInClient(params.id, "lui ajouter un animal");
     const body = await request.json();
 
     if (!body.name || !body.species) {

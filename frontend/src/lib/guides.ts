@@ -364,7 +364,7 @@ export const guides: Guide[] = [
       {
         target: "sale-client",
         title: "3. Le client",
-        text: "Choisissez le client. S'il n'existe pas encore, « Nouveau client » le crée sans quitter la vente.",
+        text: "Par défaut : « Client de passage », pour une vente au comptoir sans fiche, payée intégralement. Pour une vente à crédit ou partielle, ou pour garder l'historique d'un client, choisissez-le. S'il n'existe pas encore, « Nouveau client » le crée sans quitter la vente.",
       },
       {
         target: "sale-payment",
