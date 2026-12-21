@@ -42,12 +42,10 @@ export function MarginValue({ margin }: { margin: Margin | null }) {
 
 export function LocationStockTable({
   rows,
-  alertThreshold,
   highlightLocationId,
   onAdjust,
 }: {
   rows: LocationStockRow[];
-  alertThreshold: number;
   highlightLocationId: string;
   onAdjust?: (locationId: string) => void;
 }) {
@@ -62,6 +60,7 @@ export function LocationStockTable({
           <th className="py-1 pr-4 text-right font-medium">Vendable</th>
           <th className="py-1 pr-4 text-right font-medium">Périmé</th>
           <th className="py-1 pr-4 text-right font-medium">En stock</th>
+          <th className="py-1 pr-4 text-right font-medium">Seuil</th>
           {onAdjust && <th className="py-1" />}
         </tr>
       </thead>
@@ -79,7 +78,7 @@ export function LocationStockTable({
             </td>
             <td
               className={`py-1 pr-4 text-right ${
-                r.isActive && r.sellable <= alertThreshold ? "text-red-600 dark:text-red-400" : ""
+                r.isActive && r.sellable <= r.alertThreshold ? "text-red-600 dark:text-red-400" : ""
               }`}
             >
               {r.sellable}
@@ -88,6 +87,13 @@ export function LocationStockTable({
               {r.expired}
             </td>
             <td className="py-1 pr-4 text-right">{r.total}</td>
+            <td
+              className="py-1 pr-4 text-right"
+              title={r.customThreshold ? "Seuil propre à cet emplacement" : "Seuil du produit"}
+            >
+              {r.alertThreshold}
+              {!r.customThreshold && <span className="ml-1 text-xs text-slate-400 dark:text-slate-500">(produit)</span>}
+            </td>
             {onAdjust && (
               <td className="py-1 text-right">
                 {r.isActive && (

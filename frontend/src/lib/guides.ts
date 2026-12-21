@@ -198,7 +198,7 @@ export const guides: Guide[] = [
       {
         target: "stock-detail",
         title: "Stock par emplacement",
-        text: "Cliquez sur le chiffre du stock pour déplier le détail par emplacement : vendable, périmé et en stock. Les emplacements à 0 sont aussi listés, pour voir où réapprovisionner.",
+        text: "Cliquez sur le chiffre du stock pour déplier le détail par emplacement : vendable, périmé, en stock et seuil d'alerte (« produit » quand l'emplacement n'a pas de seuil propre ; il se règle dans « Modifier »). Les emplacements à 0 sont aussi listés, pour voir où réapprovisionner.",
       },
       {
         target: "row-actions",

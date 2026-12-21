@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
@@ -11,6 +11,7 @@ import {
   sellableAt,
   stockAt,
   stockByLocation,
+  thresholdAt,
   type ActiveFilter,
   type SortDir,
   type SortKey,
@@ -86,6 +87,7 @@ export function ProductsPage() {
   const [sortKey, setSortKey] = useState<SortKey>("name");
   const [sortDir, setSortDir] = useState<SortDir>("asc");
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [locationThresholds, setLocationThresholds] = useState<Record<string, string>>({});
   const [promotions, setPromotions] = useState<ActivePromotion[]>([]);
   const [promoOnly, setPromoOnly] = useState(false);
   // Sélection pour la modification des prix en masse (Admin/Modérateur).
@@ -139,6 +141,7 @@ export function ProductsPage() {
   function openCreate() {
     setEditing(null);
     setForm(emptyForm);
+    setLocationThresholds(thresholdDraftFor(null));
     setModalOpen(true);
   }
 
@@ -154,8 +157,32 @@ export function ProductsPage() {
       alertThreshold: String(product.alertThreshold),
       expiryRequired: product.expiryRequired,
     });
+    setLocationThresholds(thresholdDraftFor(product));
     setModalOpen(true);
   }
+
+  // Seuils par emplacement de la fiche en cours (texte vide = seuil du produit).
+  function thresholdDraftFor(product: Product | null): Record<string, string> {
+    return Object.fromEntries(
+      locations.map((l) => {
+        const own = product?.stocks.find((s) => s.locationId === l.id)?.alertThreshold ?? null;
+        return [l.id, own === null ? "" : String(own)];
+      })
+    );
+  }
+
+  // Envoie seulement les seuils modifiés.
+  async function saveThresholds(productId: string, before: Record<string, string>) {
+    const changed = Object.entries(locationThresholds).filter(([locId, v]) => (before[locId] ?? "") !== v);
+    if (changed.length === 0) return;
+    await api.put(`/products/${productId}/thresholds`, {
+      thresholds: changed.map(([locationId, v]) => ({ locationId, alertThreshold: v === "" ? null : Number(v) })),
+    });
+  }
+
+  // Pour le lien ?modifier=1 : toujours la version à jour de openEdit, sans relancer l'effet.
+  const openEditRef = useRef(openEdit);
+  openEditRef.current = openEdit;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -174,10 +201,12 @@ export function ProductsPage() {
     try {
       if (editing) {
         await api.patch(`/products/${editing.id}`, { ...payload, isActive: editing.isActive });
+        await saveThresholds(editing.id, thresholdDraftFor(editing));
         setModalOpen(false);
         await load();
       } else {
         const created = await api.post<Product>("/products", payload);
+        await saveThresholds(created.id, thresholdDraftFor(null));
         setModalOpen(false);
         await load();
         setAdjustTarget(created);
@@ -272,7 +301,7 @@ export function ProductsPage() {
         setBatchEdit(null);
       } else if (searchParams.get("modifier") === "1" && canWrite) {
         // Bouton « Modifier » de la fiche produit.
-        openEdit(product);
+        openEditRef.current(product);
       }
     }
     setSearchParams({}, { replace: true });
@@ -736,7 +765,7 @@ export function ProductsPage() {
                     aria-expanded={expanded}
                     title="Voir le stock par emplacement"
                     className={`inline-flex items-center gap-1 rounded px-1 font-medium hover:bg-slate-100 dark:hover:bg-slate-800 ${
-                      sellable <= p.alertThreshold ? "text-red-600 dark:text-red-400" : "text-slate-700 dark:text-slate-300"
+                      sellable <= thresholdAt(p, loc) ? "text-red-600 dark:text-red-400" : "text-slate-700 dark:text-slate-300"
                     }`}
                   >
                     {sellable}
@@ -772,7 +801,6 @@ export function ProductsPage() {
                   <td colSpan={canWrite ? 9 : 5} className="px-4 py-3">
                     <LocationStockTable
                       rows={stockByLocation(p, locations)}
-                      alertThreshold={p.alertThreshold}
                       highlightLocationId={locationFilter}
                       onAdjust={canWrite ? (locationId) => openAdjust(p, locationId) : undefined}
                     />
@@ -877,6 +905,29 @@ export function ProductsPage() {
             value={form.alertThreshold}
             onChange={(e) => setForm({ ...form, alertThreshold: e.target.value })}
           />
+          {locations.length > 1 && (
+            <details className="rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-800" open={Object.values(locationThresholds).some((v) => v !== "")}>
+              <summary className="cursor-pointer text-sm font-medium text-slate-700 dark:text-slate-300">
+                Seuils par emplacement
+                <span className="ml-1.5 inline-flex align-middle">
+                  <HelpTooltip text="Un seuil différent pour un emplacement (ex. plus élevé pour le site principal). Laissez vide pour utiliser le seuil du produit ci-dessus. Il sert aux alertes du tableau de bord, au filtre « Stock bas » quand un emplacement est choisi et au réapprovisionnement." />
+                </span>
+              </summary>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                {locations.map((l) => (
+                  <Input
+                    key={l.id}
+                    label={l.name}
+                    type="number"
+                    min="0"
+                    value={locationThresholds[l.id] ?? ""}
+                    placeholder={`produit (${form.alertThreshold || 0})`}
+                    onChange={(e) => setLocationThresholds((t) => ({ ...t, [l.id]: e.target.value.replace(/[^\d]/g, "") }))}
+                  />
+                ))}
+              </div>
+            </details>
+          )}
           <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
             <input
               type="checkbox"

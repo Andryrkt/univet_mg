@@ -243,6 +243,8 @@ model ProductStock {
   locationId String
   location   Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
   quantity   Int      @default(0)
+  // Seuil d'alerte propre à cet emplacement ; vide = seuil du produit.
+  alertThreshold Int?
 
   @@unique([productId, locationId])
 }

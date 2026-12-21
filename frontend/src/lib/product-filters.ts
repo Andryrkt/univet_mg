@@ -23,6 +23,13 @@ export function stockAt(product: Product, locationId?: string): number {
   return product.stocks.filter((s) => !locationId || s.locationId === locationId).reduce((sum, s) => sum + s.quantity, 0);
 }
 
+// Seuil d'alerte : celui de l'emplacement s'il est défini, sinon celui du
+// produit (aussi utilisé pour le stock tous emplacements confondus).
+export function thresholdAt(product: Product, locationId?: string): number {
+  if (!locationId) return product.alertThreshold;
+  return product.stocks.find((s) => s.locationId === locationId)?.alertThreshold ?? product.alertThreshold;
+}
+
 // Stock vendable : lots périmés déduits (même règle que la vente et le tableau de bord).
 export function sellableAt(product: Product, locationId?: string): number {
   return Math.max(0, stockAt(product, locationId) - expiredQuantity(product, locationId));
@@ -35,6 +42,8 @@ export type LocationStockRow = {
   total: number;
   expired: number;
   sellable: number;
+  alertThreshold: number;
+  customThreshold: boolean; // seuil propre à l'emplacement
 };
 
 // Détail par emplacement : tous les emplacements actifs (même à 0, utile pour
@@ -51,7 +60,17 @@ export function stockByLocation(product: Product, activeLocations: Location[]): 
     .map(([locationId, { name, isActive }]) => {
       const total = stockAt(product, locationId);
       const expired = expiredQuantity(product, locationId);
-      return { locationId, name, isActive, total, expired, sellable: Math.max(0, total - expired) };
+      const own = product.stocks.find((s) => s.locationId === locationId)?.alertThreshold ?? null;
+      return {
+        locationId,
+        name,
+        isActive,
+        total,
+        expired,
+        sellable: Math.max(0, total - expired),
+        alertThreshold: own ?? product.alertThreshold,
+        customThreshold: own !== null,
+      };
     })
     .sort((a, b) => Number(b.isActive) - Number(a.isActive) || a.name.localeCompare(b.name, "fr"));
 }
@@ -81,13 +100,13 @@ export function matchesStockState(product: Product, state: StockState, locationI
     case "out":
       return sellable <= 0;
     case "low":
-      return sellable > 0 && sellable <= product.alertThreshold;
+      return sellable > 0 && sellable <= thresholdAt(product, loc);
     case "expired":
       return expiredQuantity(product, loc) > 0;
     case "expiring":
       return expiringQuantity(product, expiryAlertDays, loc) > 0;
     case "ok":
-      return sellable > product.alertThreshold && expiredQuantity(product, loc) === 0;
+      return sellable > thresholdAt(product, loc) && expiredQuantity(product, loc) === 0;
   }
 }
 

@@ -37,7 +37,7 @@ export async function GET(request: Request) {
           category: { select: { name: true, code: true } },
         },
       }),
-      prisma.productStock.findMany({ where: { locationId }, select: { productId: true, quantity: true } }),
+      prisma.productStock.findMany({ where: { locationId }, select: { productId: true, quantity: true, alertThreshold: true } }),
       prisma.productBatch.groupBy({
         by: ["productId"],
         where: { locationId, quantityRemaining: { gt: 0 }, expiryDate: { lt: startOfToday() } },
@@ -63,6 +63,7 @@ export async function GET(request: Request) {
     ]);
 
     const stockOf = new Map(stocks.map((s) => [s.productId, s.quantity]));
+    const thresholdOf = new Map(stocks.filter((s) => s.alertThreshold !== null).map((s) => [s.productId, s.alertThreshold as number]));
     const expiredOf = new Map(expired.map((e) => [e.productId, e._sum.quantityRemaining ?? 0]));
     const soldOf = new Map(sales.map((s) => [s.productId, s._sum.baseQuantity ?? 0]));
     const incomingOf = new Map<string, number>();
@@ -77,7 +78,9 @@ export async function GET(request: Request) {
         const sellable = Math.max(0, total - (expiredOf.get(p.id) ?? 0));
         const incoming = incomingOf.get(p.id) ?? 0;
         const sold = soldOf.get(p.id) ?? 0;
-        const r = suggestReplenishment({ sellable, incoming, sold, salesDays, coverDays, alertThreshold: p.alertThreshold });
+        // Seuil de l'emplacement s'il est défini, sinon celui du produit.
+        const alertThreshold = thresholdOf.get(p.id) ?? p.alertThreshold;
+        const r = suggestReplenishment({ sellable, incoming, sold, salesDays, coverDays, alertThreshold });
         const last = lastOf.get(p.id);
         return {
           productId: p.id,
@@ -85,7 +88,7 @@ export async function GET(request: Request) {
           sku: p.sku,
           unit: p.unit,
           category: p.category,
-          alertThreshold: p.alertThreshold,
+          alertThreshold,
           purchasePrice: Number(String(p.purchasePrice)),
           sellable,
           incoming,

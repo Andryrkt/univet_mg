@@ -84,6 +84,7 @@ export type ProductStock = {
   locationId: string;
   location: Location;
   quantity: number;
+  alertThreshold: number | null; // seuil propre à l'emplacement ; null = seuil du produit
 };
 
 export type ProductBatch = {
