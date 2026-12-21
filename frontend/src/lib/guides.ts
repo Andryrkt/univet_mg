@@ -101,7 +101,7 @@ export const guides: Guide[] = [
       {
         target: "dashboard-stats",
         title: "Les chiffres du jour",
-        text: "Ventes du jour et chiffre d'affaires (ventes annulées non comptées), encaissé du jour par moyen de paiement, dépenses du jour et nombre de produits actifs. Le chiffre d'affaires compte toutes les ventes, même à crédit ; l'encaissé ne compte que l'argent reçu. Tout se remet à zéro chaque jour.",
+        text: "Ventes du jour et chiffre d'affaires (ventes annulées non comptées), encaissé du jour par moyen de paiement, dépenses du jour et nombre de produits actifs. Le chiffre d'affaires compte toutes les ventes, même à crédit ; l'encaissé ne compte que l'argent reçu. Admin et Modérateur voient aussi le bénéfice du jour : ventes − coût d'achat des produits vendus − dépenses. Tout se remet à zéro chaque jour.",
       },
       {
         target: "dashboard-cash",

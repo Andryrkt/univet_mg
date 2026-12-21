@@ -4,11 +4,21 @@ import { api, ApiError } from "../lib/api";
 import { formatAmount } from "../lib/format";
 import { formatExpiryDate } from "../lib/expiry";
 
-function StatCard({ label, value, children }: { label: string; value: string | number; children?: ReactNode }) {
+function StatCard({
+  label,
+  value,
+  valueClassName = "text-slate-900 dark:text-slate-100",
+  children,
+}: {
+  label: string;
+  value: string | number;
+  valueClassName?: string;
+  children?: ReactNode;
+}) {
   return (
     <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
       <p className="text-xs uppercase tracking-wide text-slate-400 dark:text-slate-500">{label}</p>
-      <p className="mt-1 text-2xl font-bold text-slate-900 dark:text-slate-100">{value}</p>
+      <p className={`mt-1 text-2xl font-bold ${valueClassName}`}>{value}</p>
       {children && <div className="mt-1 space-y-0.5 text-xs text-slate-500 dark:text-slate-400">{children}</div>}
     </div>
   );
@@ -20,6 +30,15 @@ type DashboardData = {
     revenue: number;
     collected: { total: number; cash: number; other: number; onCancelledSales: number };
     expenses: number;
+    // Absent (null) pour un vendeur : repose sur le prix d'achat.
+    profit: {
+      revenue: number;
+      costOfGoods: number;
+      grossMargin: number;
+      expenses: number;
+      net: number;
+      productsWithoutCost: number;
+    } | null;
   };
   activeProductsCount: number;
   cashRegisters: (
@@ -86,7 +105,7 @@ export function DashboardPage() {
     <div className="space-y-6">
       <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100">Tableau de bord</h1>
 
-      <div data-tour="dashboard-stats" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      <div data-tour="dashboard-stats" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <StatCard label="Ventes aujourd'hui" value={today.salesCount}>
           <p>Ventes annulées non comptées</p>
         </StatCard>
@@ -104,6 +123,25 @@ export function DashboardPage() {
           )}
         </StatCard>
         <StatCard label="Dépenses du jour" value={`${formatAmount(today.expenses)} Ar`} />
+        {today.profit && (
+          <StatCard
+            label="Bénéfice du jour"
+            value={`${formatAmount(today.profit.net)} Ar`}
+            valueClassName={today.profit.net < 0 ? "text-red-600 dark:text-red-400" : "text-green-600 dark:text-green-400"}
+          >
+            <p>
+              Ventes {formatAmount(today.profit.revenue)} Ar − coût d'achat {formatAmount(today.profit.costOfGoods)} Ar −
+              dépenses {formatAmount(today.profit.expenses)} Ar
+            </p>
+            <p>Coût calculé au prix d'achat actuel des produits</p>
+            {today.profit.productsWithoutCost > 0 && (
+              <p className="font-medium text-amber-600 dark:text-amber-400">
+                {today.profit.productsWithoutCost} produit{today.profit.productsWithoutCost > 1 ? "s" : ""} vendu
+                {today.profit.productsWithoutCost > 1 ? "s" : ""} sans prix d'achat : bénéfice surestimé
+              </p>
+            )}
+          </StatCard>
+        )}
         <StatCard label="Produits actifs" value={data.activeProductsCount} />
       </div>
 
