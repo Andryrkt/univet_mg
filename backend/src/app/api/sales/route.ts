@@ -68,11 +68,30 @@ export async function GET(request: Request) {
     };
 
     if (pagination) {
-      const [items, total] = await Promise.all([
+      // Totaux de toute la sélection (pas seulement la page affichée). Les
+      // ventes annulées sont comptées à part et exclues des montants.
+      const [items, total, sums, cancelledCount] = await Promise.all([
         prisma.sale.findMany({ where, include, orderBy: { createdAt: "desc" }, skip: pagination.skip, take: pagination.take }),
         prisma.sale.count({ where }),
+        prisma.sale.aggregate({
+          where: { AND: [where, { cancelledAt: null }] },
+          _count: true,
+          _sum: { totalAmount: true, amountPaid: true },
+        }),
+        prisma.sale.count({ where: { AND: [where, { cancelledAt: { not: null } }] } }),
       ]);
-      return NextResponse.json(paginatedResponse(items, total, pagination));
+      const totalAmount = Number(String(sums._sum.totalAmount ?? 0));
+      const amountPaid = Number(String(sums._sum.amountPaid ?? 0));
+      return NextResponse.json({
+        ...paginatedResponse(items, total, pagination),
+        totals: {
+          salesCount: sums._count,
+          totalAmount,
+          amountPaid,
+          due: Math.max(0, totalAmount - amountPaid),
+          cancelledCount,
+        },
+      });
     }
 
     const sales = await prisma.sale.findMany({ where, include, orderBy: { createdAt: "desc" } });
