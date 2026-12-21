@@ -1,10 +1,13 @@
 import { Prisma } from "@prisma/client";
 import { DAY_MS, parseTzOffset } from "@/lib/local-day";
+import { COUNTED_EXPENSE } from "@/lib/expense-status";
 
 // Filtres de la liste des dépenses (GET /api/expenses) : search, from, to
 // (AAAA-MM-JJ, sur la date de la dépense, dans le fuseau du navigateur via
 // tzOffset), categoryId, locationId, method (CASH | OTHER), authorId,
-// receipt (with | without : avec ou sans fichier justificatif).
+// receipt (with | without : avec ou sans fichier justificatif), status
+// (counted : comptées | pending : à valider | rejected : refusées |
+// cancelled : annulées).
 export function buildExpensesWhere(searchParams: URLSearchParams): Prisma.ExpenseWhereInput {
   const search = searchParams.get("search")?.trim();
   const from = searchParams.get("from")?.trim();
@@ -14,11 +17,23 @@ export function buildExpensesWhere(searchParams: URLSearchParams): Prisma.Expens
   const method = searchParams.get("method")?.trim();
   const authorId = searchParams.get("authorId")?.trim();
   const receipt = searchParams.get("receipt")?.trim();
+  const status = searchParams.get("status")?.trim();
+  const statusWhere: Prisma.ExpenseWhereInput =
+    status === "counted"
+      ? COUNTED_EXPENSE
+      : status === "pending"
+        ? { cancelledAt: null, approvalStatus: "PENDING" }
+        : status === "rejected"
+          ? { cancelledAt: null, approvalStatus: "REJECTED" }
+          : status === "cancelled"
+            ? { cancelledAt: { not: null } }
+            : {};
   const offsetMs = parseTzOffset(searchParams.get("tzOffset")) * 60 * 1000;
   const localMidnight = (day: string) => new Date(new Date(`${day}T00:00:00.000Z`).getTime() + offsetMs);
   const isDay = (day: string | undefined): day is string => !!day && /^\d{4}-\d{2}-\d{2}$/.test(day);
 
   return {
+    ...statusWhere,
     ...(categoryId ? { categoryId } : {}),
     ...(locationId ? { locationId } : {}),
     ...(method === "CASH" || method === "OTHER" ? { method } : {}),

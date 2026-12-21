@@ -9,6 +9,7 @@ import { csvAmount as amount, csvResponse, csvText as text } from "@/lib/csv";
 const MAX_ROWS = 10000;
 
 const METHOD_LABELS = { CASH: "Espèces", OTHER: "Autre" } as const;
+const APPROVAL_LABELS = { NOT_REQUIRED: "Sans objet", PENDING: "En attente", APPROVED: "Validée", REJECTED: "Refusée" } as const;
 
 function localDateTime(date: Date, tzOffset: number): string {
   const d = new Date(date.getTime() - tzOffset * 60 * 1000).toISOString();
@@ -17,7 +18,8 @@ function localDateTime(date: Date, tzOffset: number): string {
 
 // GET /api/expenses/export : les dépenses (mêmes filtres que la liste, toutes
 // pages) en CSV séparé par des points-virgules, UTF-8 avec BOM, au format de
-// l'export des ventes. Les dépenses annulées y figurent, marquées « Annulée ».
+// l'export des ventes. Les dépenses annulées, à valider ou refusées y
+// figurent avec leur statut.
 export async function GET(request: Request) {
   try {
     await requireRole(request, ["ADMIN", "MODERATOR", "SELLER"]);
@@ -42,6 +44,7 @@ export async function GET(request: Request) {
         location: { select: { name: true } },
         createdBy: { select: { name: true } },
         cancelledBy: { select: { name: true } },
+        decidedBy: { select: { name: true } },
       },
     });
 
@@ -57,6 +60,10 @@ export async function GET(request: Request) {
       "Justificatif joint",
       "Saisie par",
       "Statut",
+      "Validation",
+      "Décision par",
+      "Décision le",
+      "Commentaire de décision",
       "Annulée le",
       "Annulée par",
       "Motif d'annulation",
@@ -75,7 +82,19 @@ export async function GET(request: Request) {
           text(e.receiptNumber),
           text(e.receiptKey ? "Oui" : "Non"),
           text(e.createdBy.name),
-          text(e.cancelledAt ? "Annulée" : "Active"),
+          text(
+            e.cancelledAt
+              ? "Annulée"
+              : e.approvalStatus === "PENDING"
+                ? "À valider"
+                : e.approvalStatus === "REJECTED"
+                  ? "Refusée"
+                  : "Active",
+          ),
+          text(APPROVAL_LABELS[e.approvalStatus]),
+          text(e.decidedBy?.name),
+          text(e.decidedAt ? localDateTime(e.decidedAt, tzOffset) : ""),
+          text(e.decisionNote),
           text(e.cancelledAt ? localDateTime(e.cancelledAt, tzOffset) : ""),
           text(e.cancelledBy?.name),
           text(e.cancelReason),

@@ -70,6 +70,8 @@ type DashboardData = {
       }
     | { locationId: string; locationName: string; open: false; lastClosedAt: string | null; lastDifference: number | null }
   )[];
+  // Admin/Modérateur seulement (null pour un vendeur).
+  pendingExpenses: { count: number; amount: number } | null;
   receivables: {
     total: number;
     salesCount: number;
@@ -218,6 +220,25 @@ export function DashboardPage() {
           </span>
         )}
       </div>
+
+      {data.pendingExpenses && data.pendingExpenses.count > 0 && (
+        <div
+          data-tour="dashboard-pending-expenses"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
+        >
+          <span>
+            {data.pendingExpenses.count} dépense{data.pendingExpenses.count > 1 ? "s" : ""} de vendeur à valider (
+            {formatAmount(data.pendingExpenses.amount)} Ar), non comptée{data.pendingExpenses.count > 1 ? "s" : ""} tant qu'elle
+            {data.pendingExpenses.count > 1 ? "s ne sont pas validées" : " n'est pas validée"}.
+          </span>
+          <Link
+            to="/depenses?statut=pending"
+            className="rounded-lg bg-amber-600 px-3 py-1.5 font-medium text-white hover:bg-amber-700 dark:bg-amber-500 dark:text-slate-950 dark:hover:bg-amber-400"
+          >
+            Valider
+          </Link>
+        </div>
+      )}
 
       <div data-tour="dashboard-stats" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <StatCard label={`Ventes ${suffix}`} value={summary.salesCount}>

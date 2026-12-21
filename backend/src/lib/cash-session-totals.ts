@@ -1,4 +1,5 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
+import { COUNTED_EXPENSE } from "@/lib/expense-status";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -7,7 +8,7 @@ type Db = PrismaClient | Prisma.TransactionClient;
 // défaut). Utilisé à la fois pour le calcul en direct (caisse encore ouverte)
 // et pour figer les montants à la clôture. Les dépenses en espèces sont
 // soustraites du montant théorique ; tout le reste n'est qu'informatif.
-// Les dépenses annulées ne comptent pas.
+// Les dépenses annulées, à valider ou refusées ne comptent pas.
 export async function computeCashSessionTotals(
   db: Db,
   params: { locationId: string; openedAt: Date; until?: Date }
@@ -25,11 +26,11 @@ export async function computeCashSessionTotals(
       _sum: { amount: true },
     }),
     db.expense.aggregate({
-      where: { method: "CASH", locationId: params.locationId, cancelledAt: null, date: { gte: params.openedAt, lte: until } },
+      where: { method: "CASH", locationId: params.locationId, ...COUNTED_EXPENSE, date: { gte: params.openedAt, lte: until } },
       _sum: { amount: true },
     }),
     db.expense.aggregate({
-      where: { method: "OTHER", locationId: params.locationId, cancelledAt: null, date: { gte: params.openedAt, lte: until } },
+      where: { method: "OTHER", locationId: params.locationId, ...COUNTED_EXPENSE, date: { gte: params.openedAt, lte: until } },
       _sum: { amount: true },
     }),
   ]);

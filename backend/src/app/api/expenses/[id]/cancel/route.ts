@@ -21,11 +21,15 @@ export async function POST(request: Request, { params }: { params: { id: string 
       const expense = await tx.expense.findUnique({ where: { id: params.id } });
       if (!expense) throw new ApiError(404, "Dépense introuvable");
       if (expense.cancelledAt) throw new ApiError(409, "Cette dépense est déjà annulée");
+      if (expense.approvalStatus === "REJECTED") throw new ApiError(409, "Cette dépense a été refusée : elle ne compte déjà pas");
+      // Une dépense en attente n'est encore dans aucune caisse : son auteur
+      // peut retirer sa demande à tout moment.
+      const pending = expense.approvalStatus === "PENDING";
 
       // Caisse clôturée de la dépense (espèces seulement) : celle à laquelle
       // elle est rattachée, ou pour une ancienne dépense celle qui couvre sa date.
       const closedSession =
-        expense.method !== "CASH"
+        expense.method !== "CASH" || pending
           ? null
           : expense.cashSessionId
             ? await tx.cashSession.findFirst({ where: { id: expense.cashSessionId, closedAt: { not: null } }, select: { id: true } })
@@ -40,7 +44,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
 
       if (!isManager) {
         if (expense.createdById !== user.sub) throw new ApiError(403, "Vous ne pouvez annuler que vos propres dépenses");
-        if (localDayKey(expense.createdAt, tzOffset) !== localDayKey(new Date(), tzOffset)) {
+        if (!pending && localDayKey(expense.createdAt, tzOffset) !== localDayKey(new Date(), tzOffset)) {
           throw new ApiError(403, "Une dépense ne peut être annulée par son auteur que le jour même : demandez à un administrateur");
         }
         if (closedSession) {

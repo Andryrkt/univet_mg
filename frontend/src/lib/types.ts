@@ -51,6 +51,11 @@ export type Expense = {
   cancelledAt: string | null;
   cancelledBy: { id: string; name: string } | null;
   cancelReason: string | null;
+  // Validation des grosses dépenses d'un vendeur (au-delà du plafond).
+  approvalStatus: "NOT_REQUIRED" | "PENDING" | "APPROVED" | "REJECTED";
+  decidedAt: string | null;
+  decidedBy: { id: string; name: string } | null;
+  decisionNote: string | null;
   // Bénéficiaire : fournisseur enregistré ou nom libre.
   supplierId: string | null;
   supplier: { id: string; name: string } | null;
@@ -281,6 +286,7 @@ export type ClinicSettings = {
   expiryAlertDays: number;
   slowMovingDays: number;
   sellerMaxDiscountPercent: number;
+  expenseApprovalThreshold: number | null;
   updatedAt: string;
 };
 

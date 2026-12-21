@@ -10,7 +10,7 @@ import { deleteStoredFile, detectFileType, readStoredFile, saveFile } from "@/li
 //            fichier) et « number » (numéro de pièce ; vide = effacé).
 //   DELETE : retire le fichier (le numéro de pièce est gardé).
 // Modification : l'auteur de la dépense ou un Admin/Modérateur, tant que la
-// dépense n'est pas annulée.
+// dépense n'est ni annulée ni refusée.
 
 const MAX_RECEIPT_BYTES = 10 * 1024 * 1024;
 
@@ -22,6 +22,7 @@ async function editableExpense(id: string, user: AuthPayload) {
     throw new ApiError(403, "Seuls l'auteur de la dépense et un administrateur peuvent modifier son justificatif");
   }
   if (expense.cancelledAt) throw new ApiError(409, "Cette dépense est annulée : son justificatif ne peut plus être modifié");
+  if (expense.approvalStatus === "REJECTED") throw new ApiError(409, "Cette dépense a été refusée : son justificatif ne peut plus être modifié");
   return expense;
 }
 

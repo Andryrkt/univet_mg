@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireRole, handleApiError } from "@/lib/api-helpers";
 import { parseTzOffset } from "@/lib/local-day";
+import { COUNTED_EXPENSE } from "@/lib/expense-status";
 import { buildExpenseReport, isMonthKey, localMonthKey, localMonthStart, monthWindow, shiftMonth } from "@/lib/expense-report";
 
 const MONTH_CHOICES = [6, 12] as const;
@@ -9,7 +10,7 @@ const MONTH_CHOICES = [6, 12] as const;
 // GET /api/expenses/report?months=6|12&month=AAAA-MM&locationId=&tzOffset=
 // Évolution des dépenses sur les derniers mois (mois courant inclus) et
 // répartition par catégorie du mois choisi (par défaut le mois courant),
-// comparée au mois précédent. Dépenses annulées exclues.
+// comparée au mois précédent. Dépenses annulées, à valider ou refusées exclues.
 export async function GET(request: Request) {
   try {
     await requireRole(request, ["ADMIN", "MODERATOR", "SELLER"]);
@@ -31,7 +32,7 @@ export async function GET(request: Request) {
 
     const [rows, categories] = await Promise.all([
       prisma.expense.findMany({
-        where: { cancelledAt: null, date: { gte: from, lt: to }, ...(locationId ? { locationId } : {}) },
+        where: { ...COUNTED_EXPENSE, date: { gte: from, lt: to }, ...(locationId ? { locationId } : {}) },
         select: { date: true, amount: true, method: true, categoryId: true },
       }),
       prisma.expenseCategory.findMany({ select: { id: true, name: true } }),

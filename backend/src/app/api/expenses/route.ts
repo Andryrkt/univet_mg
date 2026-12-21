@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireRole, handleApiError, ApiError } from "@/lib/api-helpers";
-import { requireOpenCashSession } from "@/lib/open-cash-session";
-import { availableCash } from "@/lib/cash-session-totals";
+import { withdrawFromCash } from "@/lib/expense-cash";
+import { COUNTED_EXPENSE, needsApproval } from "@/lib/expense-status";
 import { buildExpensesWhere } from "@/lib/expenses-filters";
 import { parsePagination, paginatedResponse } from "@/lib/pagination";
 
@@ -18,22 +18,29 @@ export async function GET(request: Request) {
       location: true,
       createdBy: { select: { id: true, name: true } },
       cancelledBy: { select: { id: true, name: true } },
+      decidedBy: { select: { id: true, name: true } },
       supplier: { select: { id: true, name: true } },
     };
 
     if (pagination) {
       // Totaux de toute la sélection (pas seulement la page affichée). Les
-      // dépenses annulées sont comptées à part et exclues des montants.
-      const [items, total, byMethod, cancelledCount] = await Promise.all([
+      // dépenses annulées, à valider ou refusées sont comptées à part et
+      // exclues des montants.
+      const [items, total, byMethod, cancelledCount, pending] = await Promise.all([
         prisma.expense.findMany({ where, include, orderBy: { date: "desc" }, skip: pagination.skip, take: pagination.take }),
         prisma.expense.count({ where }),
         prisma.expense.groupBy({
           by: ["method"],
-          where: { AND: [where, { cancelledAt: null }] },
+          where: { AND: [where, COUNTED_EXPENSE] },
           _count: true,
           _sum: { amount: true },
         }),
         prisma.expense.count({ where: { AND: [where, { cancelledAt: { not: null } }] } }),
+        prisma.expense.aggregate({
+          where: { AND: [where, { cancelledAt: null, approvalStatus: "PENDING" }] },
+          _count: true,
+          _sum: { amount: true },
+        }),
       ]);
       const sumOf = (m: "CASH" | "OTHER") => Number(String(byMethod.find((g) => g.method === m)?._sum.amount ?? 0));
       const cash = sumOf("CASH");
@@ -46,6 +53,8 @@ export async function GET(request: Request) {
           cash,
           other,
           cancelledCount,
+          pendingCount: pending._count,
+          pendingAmount: Number(String(pending._sum.amount ?? 0)),
         },
       });
     }
@@ -95,18 +104,31 @@ export async function POST(request: Request) {
       payeeName,
     };
 
+    const base = {
+      amount,
+      categoryId: body.categoryId,
+      locationId: body.locationId,
+      method,
+      ...details,
+      createdById: user.sub,
+    } as const;
+
+    // Vendeur au-delà du plafond des Paramètres : la dépense attend la
+    // validation d'un Admin/Modérateur et ne compte pas d'ici là. En espèces,
+    // rien ne sort encore de la caisse : la sortie se fait à la validation.
+    const settings = await prisma.clinicSettings.findUnique({ where: { id: "singleton" }, select: { expenseApprovalThreshold: true } });
+    if (needsApproval(user.role, amount, settings?.expenseApprovalThreshold)) {
+      const expense = await prisma.expense.create({
+        data: { ...base, date: method === "OTHER" && body.date ? new Date(body.date) : undefined, approvalStatus: "PENDING" },
+        include,
+      });
+      return NextResponse.json(expense, { status: 201 });
+    }
+
     // « Autre » (virement, Mvola…) : simple enregistrement comptable.
     if (method === "OTHER") {
       const expense = await prisma.expense.create({
-        data: {
-          date: body.date ? new Date(body.date) : undefined,
-          amount,
-          categoryId: body.categoryId,
-          locationId: body.locationId,
-          method,
-          ...details,
-          createdById: user.sub,
-        },
+        data: { ...base, date: body.date ? new Date(body.date) : undefined },
         include,
       });
       return NextResponse.json(expense, { status: 201 });
@@ -114,35 +136,10 @@ export async function POST(request: Request) {
 
     // Espèces : l'argent sort du tiroir. La caisse de l'emplacement doit être
     // ouverte (comme pour une vente), la dépense y est rattachée et datée de
-    // maintenant, et elle ne peut dépasser les espèces disponibles : sinon la
-    // clôture montrerait un écart inexpliqué.
+    // maintenant, et elle ne peut dépasser les espèces disponibles.
     const expense = await prisma.$transaction(async (tx) => {
-      const session = await requireOpenCashSession(tx, body.locationId, "d'enregistrer une dépense en espèces");
-      // Verrou sur la session : deux dépenses simultanées ne peuvent pas
-      // puiser chacune dans les mêmes espèces, ni passer pendant la clôture.
-      await tx.$queryRaw`SELECT "id" FROM "CashSession" WHERE "id" = ${session.id} FOR UPDATE`;
-      const stillOpen = await tx.cashSession.findFirst({ where: { id: session.id, closedAt: null }, select: { id: true } });
-      if (!stillOpen) throw new ApiError(409, "La caisse vient d'être clôturée : rouvrez-la avant d'enregistrer la dépense.");
-      const available = await availableCash(tx, { ...session, locationId: body.locationId });
-      if (available.lt(amount)) {
-        const shown = Math.max(0, available.toNumber()).toLocaleString("fr-FR");
-        throw new ApiError(
-          400,
-          `Espèces insuffisantes en caisse : ${shown} Ar disponibles. Réglez par un autre moyen ou vérifiez la caisse.`
-        );
-      }
-      return tx.expense.create({
-        data: {
-          amount,
-          categoryId: body.categoryId,
-          locationId: body.locationId,
-          method,
-          cashSessionId: session.id,
-          ...details,
-          createdById: user.sub,
-        },
-        include,
-      });
+      const cashSessionId = await withdrawFromCash(tx, body.locationId, amount, "d'enregistrer une dépense en espèces");
+      return tx.expense.create({ data: { ...base, cashSessionId }, include });
     });
     return NextResponse.json(expense, { status: 201 });
   } catch (error) {
