@@ -69,6 +69,16 @@ export function ClipboardListIcon({ className = "h-5 w-5" }: IconProps) {
   );
 }
 
+export function ClipboardCheckIcon({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M9 3.5h6v2.5H9z" />
+      <path d="M6 5H5.5A1.5 1.5 0 0 0 4 6.5v13A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5v-13A1.5 1.5 0 0 0 18.5 5H18" />
+      <path d="m8.5 13.5 2.5 2.5 4.5-5" />
+    </svg>
+  );
+}
+
 export function MapPinIcon({ className = "h-5 w-5" }: IconProps) {
   return (
     <svg {...base} className={className}>

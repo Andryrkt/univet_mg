@@ -374,6 +374,59 @@ export const guides: Guide[] = [
     ],
   },
   {
+    id: "inventaires",
+    path: "/inventaires",
+    title: "Inventaires",
+    summary: "Compter le stock réel d'un emplacement et corriger les écarts.",
+    roles: MANAGERS,
+    steps: [
+      {
+        title: "Inventaires",
+        text: "Un inventaire compare le stock compté sur place au stock enregistré, puis corrige le stock pour chaque produit compté.",
+      },
+      {
+        target: "add",
+        title: "Nouvel inventaire",
+        text: "Choisissez l'emplacement et, pour un inventaire partiel, une catégorie (sous-catégories comprises). Un seul inventaire peut être en cours par emplacement.",
+      },
+      {
+        target: "table",
+        title: "Historique",
+        text: "Tous les inventaires avec leur état. Pour un inventaire validé : nombre d'écarts et valeur nette au prix d'achat (négative = perte). Cliquez sur une ligne pour l'ouvrir.",
+      },
+    ],
+  },
+  {
+    id: "inventaire",
+    path: "/inventaires/:id",
+    title: "Saisie d'un inventaire",
+    summary: "Saisir les quantités comptées, vérifier les écarts et valider.",
+    howToOpen: "Ouvrez un inventaire depuis la page Inventaires.",
+    roles: MANAGERS,
+    steps: [
+      {
+        target: "inventory-table",
+        title: "Saisir les quantités",
+        text: "Tapez la quantité comptée de chaque produit, périmés compris ; Entrée passe au produit suivant. Les saisies sont enregistrées automatiquement : vous pouvez fermer la page et reprendre plus tard. Pour un surplus, indiquez la date de péremption du lot trouvé (obligatoire si le produit l'exige).",
+      },
+      {
+        target: "inventory-filter",
+        title: "Filtrer",
+        text: "« Non comptés » pour voir ce qui reste à compter, « Écarts » pour vérifier les différences avant de valider.",
+      },
+      {
+        target: "inventory-totals",
+        title: "Bilan",
+        text: "Produits comptés, écarts, surplus et manques, et leur valeur au prix d'achat.",
+      },
+      {
+        target: "inventory-validate",
+        title: "Valider",
+        text: "Le stock de chaque produit compté devient la quantité comptée ; les produits non comptés ne changent pas. Les manques sont retirés des lots qui périment le plus tôt (périmés d'abord). Les corrections apparaissent dans « Mouvements de stock » (type « Inventaire »). Une validation ne s'annule pas. « Annuler l'inventaire » abandonne la saisie sans toucher au stock.",
+      },
+    ],
+  },
+  {
     id: "mouvements",
     path: "/mouvements-stock",
     title: "Mouvements de stock",
@@ -382,7 +435,7 @@ export const guides: Guide[] = [
     steps: [
       {
         title: "Mouvements de stock",
-        text: "Chaque variation de stock est enregistrée ici : vente, réception, transfert, ajustement manuel, annulation de vente…",
+        text: "Chaque variation de stock est enregistrée ici : vente, réception, transfert, ajustement manuel, inventaire, annulation de vente…",
       },
       { target: "search", title: "Rechercher", text: "Filtrez par produit, emplacement ou type de mouvement." },
       {

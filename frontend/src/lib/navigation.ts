@@ -6,6 +6,7 @@ import {
   ScaleIcon,
   TruckIcon,
   ClipboardListIcon,
+  ClipboardCheckIcon,
   MapPinIcon,
   TransferIcon,
   ChartBarIcon,
@@ -52,6 +53,7 @@ export const navGroups: NavGroup[] = [
     items: [
       { to: "/emplacements", label: "Emplacements", icon: MapPinIcon, roles: ["ADMIN", "MODERATOR"] },
       { to: "/transferts-stock", label: "Transferts de stock", icon: TransferIcon, roles: ["ADMIN", "MODERATOR"] },
+      { to: "/inventaires", label: "Inventaires", icon: ClipboardCheckIcon, roles: ["ADMIN", "MODERATOR"] },
       { to: "/mouvements-stock", label: "Mouvements de stock", icon: ChartBarIcon, roles: ["ADMIN", "MODERATOR"] },
     ],
   },

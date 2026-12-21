@@ -5,6 +5,8 @@ import { LoginPage } from "./pages/LoginPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { ProductsPage } from "./pages/ProductsPage";
 import { ProductDetailPage } from "./pages/ProductDetailPage";
+import { InventoriesPage } from "./pages/InventoriesPage";
+import { InventoryDetailPage } from "./pages/InventoryDetailPage";
 import { CategoriesPage } from "./pages/CategoriesPage";
 import { UnitsPage } from "./pages/UnitsPage";
 import { SuppliersPage } from "./pages/SuppliersPage";
@@ -135,6 +137,22 @@ function App() {
           element={
             <ProtectedRoute roles={["ADMIN", "MODERATOR"]}>
               <ExpenseCategoriesPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/inventaires"
+          element={
+            <ProtectedRoute roles={["ADMIN", "MODERATOR"]}>
+              <InventoriesPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/inventaires/:id"
+          element={
+            <ProtectedRoute roles={["ADMIN", "MODERATOR"]}>
+              <InventoryDetailPage />
             </ProtectedRoute>
           }
         />
