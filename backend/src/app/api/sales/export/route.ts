@@ -3,27 +3,13 @@ import { prisma } from "@/lib/prisma";
 import { requireRole, handleApiError } from "@/lib/api-helpers";
 import { parseTzOffset } from "@/lib/local-day";
 import { buildSalesWhere } from "@/lib/sales-filters";
+import { csvAmount as amount, csvText as text } from "@/lib/csv";
 
 // Au-delà, l'export est refusé : il faut réduire la période ou filtrer.
 const MAX_ROWS = 10000;
 
 const STATUS_LABELS = { PAID: "Payé", PARTIAL: "Partiel", UNPAID: "Impayé" } as const;
 const METHOD_LABELS = { CASH: "Espèces", OTHER: "Autre" } as const;
-
-// Cellule texte : guillemets doublés, et apostrophe devant =, +, -, @ pour
-// qu'un tableur n'interprète pas un nom saisi comme une formule. Un numéro
-// de téléphone (+261 34…) n'est fait que de chiffres et signes : laissé tel quel.
-function text(value: string | null | undefined): string {
-  let v = (value ?? "").replace(/\r?\n/g, " ");
-  if (/^[=+\-@\t]/.test(v) && !/^[+\-\d\s().]+$/.test(v)) v = `'${v}`;
-  return `"${v.replace(/"/g, '""')}"`;
-}
-
-// Montant au format français sans séparateur de milliers (1234,5) : reconnu
-// comme nombre par Excel et LibreOffice réglés en français.
-function amount(value: unknown): string {
-  return String(Number(String(value ?? 0))).replace(".", ",");
-}
 
 function localDateTime(date: Date, tzOffset: number): string {
   const d = new Date(date.getTime() - tzOffset * 60 * 1000).toISOString();

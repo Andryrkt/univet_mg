@@ -31,6 +31,7 @@ import { HelpTooltip } from "../components/ui/HelpTooltip";
 import { ChevronDownIcon, PlusIcon, LayersIcon, PlusMinusIcon, PencilIcon, BanIcon, TrashIcon, XIcon } from "../components/ui/icons";
 import { IconButton } from "../components/ui/IconButton";
 import { BulkPriceModal } from "../components/products/BulkPriceModal";
+import { ImportProductsModal } from "../components/products/ImportProductsModal";
 import { LocationStockTable, MarginValue, PromoBadge } from "../components/products/ProductBits";
 import { SearchInput } from "../components/ui/SearchInput";
 import { useClientPagination } from "../hooks/useClientPagination";
@@ -94,6 +95,8 @@ export function ProductsPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkOpen, setBulkOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const { settings } = useSettings();
   const [searchParams, setSearchParams] = useSearchParams();
   // Produit mis en évidence après un lien depuis le tableau de bord.
@@ -500,6 +503,20 @@ export function ProductsPage() {
     });
   }
 
+  // Export du catalogue complet (CSV pour tableur, séparateur point-virgule).
+  async function handleExport() {
+    setExporting(true);
+    setError(null);
+    try {
+      const today = new Date().toLocaleDateString("sv-SE");
+      await api.download(`/products/export?tzOffset=${new Date().getTimezoneOffset()}`, `produits-${today}.csv`);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Erreur lors de l'export");
+    } finally {
+      setExporting(false);
+    }
+  }
+
   async function handleBulkDone(result: { updated: number; sellUnitsUpdated: number; skipped: { name: string; reason: string }[] }) {
     setBulkOpen(false);
     setSelectedIds(new Set());
@@ -533,12 +550,22 @@ export function ProductsPage() {
             }
           />
         </div>
-        {canWrite && (
-          <Button data-tour="add" onClick={openCreate}>
-            <PlusIcon className="mr-1.5 h-4 w-4" />
-            Ajouter
+        <div data-tour="import-export" className="flex flex-wrap items-center gap-2">
+          <Button variant="secondary" onClick={handleExport} disabled={exporting}>
+            {exporting ? "Export…" : "Exporter"}
           </Button>
-        )}
+          {canWrite && (
+            <Button variant="secondary" onClick={() => setImportOpen(true)}>
+              Importer
+            </Button>
+          )}
+          {canWrite && (
+            <Button data-tour="add" onClick={openCreate}>
+              <PlusIcon className="mr-1.5 h-4 w-4" />
+              Ajouter
+            </Button>
+          )}
+        </div>
       </div>
 
       <div data-tour="product-filters" className="flex flex-wrap items-end gap-3">
@@ -1136,6 +1163,18 @@ export function ProductsPage() {
           </form>
         )}
       </Modal>
+
+      {canWrite && (
+        <ImportProductsModal
+          open={importOpen}
+          onClose={() => setImportOpen(false)}
+          onImported={async (message) => {
+            setImportOpen(false);
+            setNotice(message);
+            await load();
+          }}
+        />
+      )}
 
       {canWrite && (
         <BulkPriceModal products={selectedProducts} open={bulkOpen} onClose={() => setBulkOpen(false)} onDone={handleBulkDone} />
