@@ -109,6 +109,11 @@ export const guides: Guide[] = [
         text: "Aujourd'hui, 7 derniers jours ou mois en cours : les chiffres juste en dessous (ventes, chiffre d'affaires, encaissé, dépenses, bénéfice) portent sur la période choisie. Caisses, créances et alertes montrent toujours la situation actuelle.",
       },
       {
+        target: "dashboard-pending-expenses",
+        title: "Dépenses à valider",
+        text: "Admin et Modérateur : les dépenses de vendeurs au-delà du plafond des Paramètres qui attendent votre décision. « Valider » ouvre la liste des dépenses à valider.",
+      },
+      {
         target: "dashboard-stats",
         title: "Les chiffres de la période",
         text: "Ventes et chiffre d'affaires (ventes annulées non comptées), encaissé par moyen de paiement, dépenses et nombre de produits actifs. Le chiffre d'affaires compte toutes les ventes, même à crédit ; l'encaissé ne compte que l'argent reçu. Admin et Modérateur voient aussi le bénéfice : ventes − coût d'achat des produits vendus − dépenses. Sur « Aujourd'hui », tout se remet à zéro chaque jour.",
@@ -634,6 +639,11 @@ export const guides: Guide[] = [
         text: "Catégorie, emplacement, montant, mode de paiement, bénéficiaire (un fournisseur ou un nom libre : propriétaire, JIRAMA, prestataire…) et note éventuelle. Une dépense en espèces sort du tiroir : la caisse de l'emplacement doit être ouverte, le formulaire affiche les espèces disponibles et refuse un montant supérieur. Sinon, choisissez « Autre ».",
       },
       {
+        target: "expense-approval",
+        title: "Dépense à valider",
+        text: "Si un plafond est fixé dans Paramètres, la dépense d'un vendeur au-delà de ce montant reste « à valider » : elle ne compte pas tant qu'un Admin ou un Modérateur ne l'a pas validée. En espèces, ne sortez pas l'argent avant la validation : il est déduit de la caisse à ce moment-là.",
+      },
+      {
         target: "expense-receipt",
         title: "Justificatif",
         text: "Joignez la photo ou le PDF du reçu (10 Mo au maximum) et notez son numéro de pièce. Sur téléphone, la photo peut être prise directement ; une photo lourde est réduite automatiquement.",
@@ -641,7 +651,7 @@ export const guides: Guide[] = [
       {
         target: "expense-filters",
         title: "Rechercher et filtrer",
-        text: "Recherche par catégorie, bénéficiaire, emplacement, note, auteur ou n° de pièce, et filtres par période (date de la dépense), catégorie, emplacement, mode de paiement, auteur et justificatif (avec ou sans fichier joint). « Réinitialiser les filtres » efface tout.",
+        text: "Recherche par catégorie, bénéficiaire, emplacement, note, auteur ou n° de pièce, et filtres par période (date de la dépense), catégorie, emplacement, mode de paiement, auteur, justificatif (avec ou sans fichier joint) et statut (comptées, à valider, refusées, annulées). « Réinitialiser les filtres » efface tout.",
       },
       {
         target: "expense-totals",
@@ -656,7 +666,7 @@ export const guides: Guide[] = [
       {
         target: "table",
         title: "Historique",
-        text: "Toutes les dépenses enregistrées. Le trombone de la colonne « Pièce » ouvre le justificatif (aperçu, téléchargement) ; l'auteur de la dépense ou un Admin/Modérateur peut y joindre, remplacer ou retirer le fichier et corriger le numéro. « Annuler » retire une dépense saisie par erreur (motif obligatoire) : elle reste visible, barrée, mais ne compte plus. Un vendeur peut annuler ses propres dépenses le jour même, tant que la caisse n'est pas clôturée ; Admin et Modérateur, toujours.",
+        text: "Toutes les dépenses enregistrées. Admin et Modérateur valident ou refusent (avec un motif) les dépenses « à valider » ; une dépense refusée reste visible, barrée, sans compter. Le trombone de la colonne « Pièce » ouvre le justificatif (aperçu, téléchargement) ; l'auteur de la dépense ou un Admin/Modérateur peut y joindre, remplacer ou retirer le fichier et corriger le numéro. « Annuler » retire une dépense saisie par erreur (motif obligatoire) : elle reste visible, barrée, mais ne compte plus. Un vendeur peut annuler ses propres dépenses le jour même, tant que la caisse n'est pas clôturée ; Admin et Modérateur, toujours.",
       },
     ],
   },
@@ -763,7 +773,7 @@ export const guides: Guide[] = [
       {
         target: "settings-form",
         title: "Le formulaire",
-        text: "En bas, réglez le nombre de jours avant péremption pour l'alerte, et le nombre de jours sans vente pour « Produits peu vendus ». Cliquez sur Enregistrer.",
+        text: "En bas, réglez le nombre de jours avant péremption pour l'alerte, le nombre de jours sans vente pour « Produits peu vendus », la remise maximale d'un vendeur et le plafond au-delà duquel ses dépenses doivent être validées (vide = aucune validation). Cliquez sur Enregistrer.",
       },
     ],
   },

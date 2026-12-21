@@ -12,6 +12,7 @@ const defaultSettings: ClinicSettings = {
   expiryAlertDays: 90,
   slowMovingDays: 30,
   sellerMaxDiscountPercent: 10,
+  expenseApprovalThreshold: null,
   updatedAt: "",
 };
 

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { COUNTED_EXPENSE } from "@/lib/expense-status";
 import { requireUser, handleApiError } from "@/lib/api-helpers";
 import { startOfToday } from "@/lib/stock-batches";
 import { computeCashSessionTotals } from "@/lib/cash-session-totals";
@@ -52,8 +53,8 @@ export async function GET(request: Request) {
       // Encaissé : même règle que la caisse (tout paiement reçu sur la période).
       prisma.payment.groupBy({ by: ["method"], where: { createdAt: range, sale: saleLocation }, _sum: { amount: true } }),
       prisma.payment.aggregate({ where: { createdAt: range, sale: { cancelledAt: { not: null }, ...saleLocation } }, _sum: { amount: true } }),
-      // Dépenses annulées exclues.
-      prisma.expense.aggregate({ where: { date: range, cancelledAt: null, ...saleLocation }, _sum: { amount: true } }),
+      // Dépenses annulées, à valider ou refusées exclues.
+      prisma.expense.aggregate({ where: { date: range, ...COUNTED_EXPENSE, ...saleLocation }, _sum: { amount: true } }),
       prisma.product.findMany({
         where: { isActive: true },
         select: {
@@ -127,6 +128,18 @@ export async function GET(request: Request) {
         };
       })
     );
+
+    // Dépenses de vendeurs en attente de validation (Admin/Modérateur seulement).
+    const pendingExpenses =
+      user.role === "SELLER"
+        ? null
+        : await prisma.expense
+            .aggregate({
+              where: { approvalStatus: "PENDING", cancelledAt: null, ...saleLocation },
+              _count: true,
+              _sum: { amount: true },
+            })
+            .then((p) => ({ count: p._count, amount: toNumber(p._sum.amount) }));
 
     // Créances clients : ventes non annulées pas entièrement payées.
     const unpaidWhere = { cancelledAt: null, paymentStatus: { in: ["PARTIAL" as const, "UNPAID" as const] }, ...saleLocation };
@@ -257,6 +270,7 @@ export async function GET(request: Request) {
       activeProductsCount: products.length,
       cashRegisters,
       receivables,
+      pendingExpenses,
       lowStock,
       expiring,
       slowMoving,

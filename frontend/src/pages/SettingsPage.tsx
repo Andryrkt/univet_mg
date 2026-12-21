@@ -5,7 +5,7 @@ import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 import { HelpTooltip } from "../components/ui/HelpTooltip";
 
-const emptyForm = { name: "", tagline: "", address: "", phone: "", email: "", expiryAlertDays: "90", slowMovingDays: "30", sellerMaxDiscountPercent: "10" };
+const emptyForm = { name: "", tagline: "", address: "", phone: "", email: "", expiryAlertDays: "90", slowMovingDays: "30", sellerMaxDiscountPercent: "10", expenseApprovalThreshold: "" };
 
 export function SettingsPage() {
   const { settings, refresh } = useSettings();
@@ -24,6 +24,7 @@ export function SettingsPage() {
       expiryAlertDays: String(settings.expiryAlertDays),
       slowMovingDays: String(settings.slowMovingDays),
       sellerMaxDiscountPercent: String(settings.sellerMaxDiscountPercent ?? 10),
+      expenseApprovalThreshold: settings.expenseApprovalThreshold ? String(settings.expenseApprovalThreshold) : "",
     });
   }, [settings]);
 
@@ -42,6 +43,7 @@ export function SettingsPage() {
         expiryAlertDays: Number(form.expiryAlertDays),
         slowMovingDays: Number(form.slowMovingDays),
         sellerMaxDiscountPercent: Number(form.sellerMaxDiscountPercent),
+        expenseApprovalThreshold: form.expenseApprovalThreshold.trim() === "" ? null : Number(form.expenseApprovalThreshold),
       });
       await refresh();
       setSuccess(true);
@@ -122,6 +124,20 @@ export function SettingsPage() {
           required
           value={form.sellerMaxDiscountPercent}
           onChange={(e) => setForm({ ...form, sellerMaxDiscountPercent: e.target.value })}
+        />
+        <Input
+          label={
+            <span className="inline-flex items-center gap-1.5">
+              Validation des dépenses d'un vendeur au-delà de (Ar)
+              <HelpTooltip text="Une dépense saisie par un vendeur au-dessus de ce montant reste « à valider » : elle ne compte pas (ni caisse, ni tableau de bord) tant qu'un Admin ou un Modérateur ne l'a pas validée. En espèces, l'argent ne sort de la caisse qu'à la validation. Laissez vide pour ne demander aucune validation." />
+            </span>
+          }
+          type="number"
+          min="0"
+          step="1"
+          placeholder="Aucune validation"
+          value={form.expenseApprovalThreshold}
+          onChange={(e) => setForm({ ...form, expenseApprovalThreshold: e.target.value })}
         />
         <div className="flex justify-end pt-2">
           <Button type="submit" disabled={saving}>

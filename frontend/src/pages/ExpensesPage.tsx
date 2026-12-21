@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../lib/api";
 import type { CashSession, Expense, ExpenseCategory, Location, Paginated } from "../lib/types";
 import { Button } from "../components/ui/Button";
@@ -13,6 +13,7 @@ import { formatAmount } from "../lib/format";
 import { TableContainer } from "../components/ui/TableContainer";
 import { Modal } from "../components/ui/Modal";
 import { useAuth } from "../context/AuthContext";
+import { useSettings } from "../context/SettingsContext";
 import { ReceiptModal } from "../components/expenses/ReceiptModal";
 import { PaperclipIcon } from "../components/ui/icons";
 import { RECEIPT_ACCEPT, formatFileSize, prepareReceiptFile, receiptFileError } from "../lib/receipt-file";
@@ -25,7 +26,26 @@ function localDay(date: string | Date): string {
 const PAGE_SIZE = 25;
 
 // Totaux de la sélection renvoyés par GET /expenses (dépenses annulées exclues).
-type ExpenseTotals = { count: number; amount: number; cash: number; other: number; cancelledCount: number };
+type ExpenseTotals = {
+  count: number;
+  amount: number;
+  cash: number;
+  other: number;
+  cancelledCount: number;
+  pendingCount: number;
+  pendingAmount: number;
+};
+
+type StatusFilter = "" | "counted" | "pending" | "rejected" | "cancelled";
+const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
+  { value: "", label: "Tous les statuts" },
+  { value: "counted", label: "Comptées" },
+  { value: "pending", label: "À valider" },
+  { value: "rejected", label: "Refusées" },
+  { value: "cancelled", label: "Annulées" },
+];
+
+const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? "s" : ""}`;
 
 const filterSelectClass =
   "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-900 focus:border-slate-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100";
@@ -51,6 +71,20 @@ function payeeLabel(e: Expense): string | null {
 export function ExpensesPage() {
   const { user } = useAuth();
   const isManager = user?.role === "ADMIN" || user?.role === "MODERATOR";
+  const { settings } = useSettings();
+  const approvalThreshold = settings.expenseApprovalThreshold;
+  const [searchParams] = useSearchParams();
+  // ?statut=pending (lien du tableau de bord) préremplit le filtre.
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(() => {
+    const fromUrl = searchParams.get("statut") ?? "";
+    return STATUS_FILTERS.some((f) => f.value === fromUrl) ? (fromUrl as StatusFilter) : "";
+  });
+  // Admin/Modérateur : nombre de dépenses à valider (toutes, hors filtres).
+  const [pendingToReview, setPendingToReview] = useState(0);
+  const [decisionTarget, setDecisionTarget] = useState<{ expense: Expense; decision: "approve" | "reject" } | null>(null);
+  const [decisionNote, setDecisionNote] = useState("");
+  const [deciding, setDeciding] = useState(false);
+  const [decisionError, setDecisionError] = useState<string | null>(null);
   const [cancelTarget, setCancelTarget] = useState<Expense | null>(null);
   const [cancelReason, setCancelReason] = useState("");
   const [cancelling, setCancelling] = useState(false);
@@ -92,7 +126,7 @@ export function ExpensesPage() {
   const [exporting, setExporting] = useState(false);
 
   const hasFilters = Boolean(
-    search || dateFrom || dateTo || categoryFilter || locationFilter || methodFilter || authorFilter || receiptFilter
+    search || dateFrom || dateTo || categoryFilter || locationFilter || methodFilter || authorFilter || receiptFilter || statusFilter
   );
 
   function resetFilters() {
@@ -104,6 +138,7 @@ export function ExpensesPage() {
     setMethodFilter("");
     setAuthorFilter("");
     setReceiptFilter("");
+    setStatusFilter("");
   }
 
   // Filtres actifs, communs à la liste et à l'export CSV.
@@ -118,6 +153,7 @@ export function ExpensesPage() {
     if (methodFilter) params.set("method", methodFilter);
     if (authorFilter) params.set("authorId", authorFilter);
     if (receiptFilter) params.set("receipt", receiptFilter);
+    if (statusFilter) params.set("status", statusFilter);
     return params;
   }
 
@@ -143,6 +179,45 @@ export function ExpensesPage() {
     setTotal(data.total);
     setTotalPages(data.totalPages);
     setTotals(data.totals ?? null);
+  }
+
+  function loadPendingToReview() {
+    if (!isManager) return;
+    api
+      .get<Paginated<Expense>>("/expenses?status=pending&page=1&pageSize=1")
+      .then((d) => setPendingToReview(d.total))
+      .catch(() => undefined);
+  }
+
+  function openDecision(expense: Expense, decision: "approve" | "reject") {
+    setDecisionTarget({ expense, decision });
+    setDecisionNote("");
+    setDecisionError(null);
+  }
+
+  async function confirmDecision(ev: FormEvent) {
+    ev.preventDefault();
+    if (!decisionTarget) return;
+    setDeciding(true);
+    setDecisionError(null);
+    try {
+      await api.post(`/expenses/${decisionTarget.expense.id}/decision`, { decision: decisionTarget.decision, note: decisionNote });
+      setNotice(
+        decisionTarget.decision === "reject"
+          ? "Dépense refusée : elle reste dans la liste mais ne compte pas."
+          : decisionTarget.expense.method === "CASH"
+            ? "Dépense validée : la somme peut être sortie de la caisse, elle y est déduite dès maintenant."
+            : "Dépense validée : elle compte désormais dans les dépenses."
+      );
+      setDecisionTarget(null);
+      setCashReload((n) => n + 1);
+      loadPendingToReview();
+      await loadExpenses();
+    } catch (e) {
+      setDecisionError(e instanceof ApiError ? e.message : "Erreur lors de la décision");
+    } finally {
+      setDeciding(false);
+    }
   }
 
   function loadPayees() {
@@ -200,6 +275,7 @@ export function ExpensesPage() {
     load();
     loadAuthors();
     loadPayees();
+    loadPendingToReview();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -210,12 +286,12 @@ export function ExpensesPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearch, dateFrom, dateTo, categoryFilter, locationFilter, methodFilter, authorFilter, receiptFilter]);
+  }, [debouncedSearch, dateFrom, dateTo, categoryFilter, locationFilter, methodFilter, authorFilter, receiptFilter, statusFilter]);
 
   useEffect(() => {
     loadExpenses().catch((e) => setError(e instanceof ApiError ? e.message : "Erreur de chargement"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, debouncedSearch, dateFrom, dateTo, categoryFilter, locationFilter, methodFilter, authorFilter, receiptFilter]);
+  }, [page, debouncedSearch, dateFrom, dateTo, categoryFilter, locationFilter, methodFilter, authorFilter, receiptFilter, statusFilter]);
 
   useEffect(() => {
     setCash(null);
@@ -244,22 +320,28 @@ export function ExpensesPage() {
     };
   }, [form.locationId, cashReload]);
 
+  // Vendeur au-delà du plafond : la dépense sera « à valider » et rien ne
+  // sort de la caisse maintenant (la caisse n'a donc pas à être ouverte).
+  const formNeedsApproval = !isManager && approvalThreshold !== null && Number(form.amount) > approvalThreshold;
   const isCash = form.method === "CASH";
-  const cashClosed = isCash && cash?.open === false;
-  const overCash = isCash && cash?.open === true && Number(form.amount) > cash.available;
+  const cashClosed = isCash && !formNeedsApproval && cash?.open === false;
+  const overCash = isCash && !formNeedsApproval && cash?.open === true && Number(form.amount) > cash.available;
   const locationName = locations.find((l) => l.id === form.locationId)?.name;
 
   // Admin/Modérateur : toujours. Vendeur : sa dépense, le jour même (le
   // serveur vérifie aussi que la caisse n'est pas clôturée).
+  // Une dépense à valider peut être retirée par son auteur à tout moment ;
+  // une dépense refusée ne compte déjà pas.
   function canCancel(e: Expense): boolean {
-    if (e.cancelledAt) return false;
+    if (e.cancelledAt || e.approvalStatus === "REJECTED") return false;
     if (isManager) return true;
-    return e.createdBy.id === user?.id && localDay(e.createdAt) === localDay(new Date());
+    if (e.createdBy.id !== user?.id) return false;
+    return e.approvalStatus === "PENDING" || localDay(e.createdAt) === localDay(new Date());
   }
 
   // Justificatif : l'auteur ou un Admin/Modérateur, tant que la dépense n'est pas annulée.
   function canEditReceipt(e: Expense): boolean {
-    return !e.cancelledAt && (isManager || e.createdBy.id === user?.id);
+    return !e.cancelledAt && e.approvalStatus !== "REJECTED" && (isManager || e.createdBy.id === user?.id);
   }
 
   function updateReceipt(id: string, fields: Pick<Expense, "receiptNumber" | "receiptName" | "receiptMime" | "receiptSize">) {
@@ -289,6 +371,7 @@ export function ExpensesPage() {
       );
       setCancelTarget(null);
       setCashReload((n) => n + 1);
+      loadPendingToReview();
       await loadExpenses();
     } catch (e) {
       setCancelError(e instanceof ApiError ? e.message : "Erreur lors de l'annulation");
@@ -350,6 +433,13 @@ export function ExpensesPage() {
           );
         }
       }
+      if (created.approvalStatus === "PENDING") {
+        setNotice(
+          `Dépense enregistrée « à valider » : au-delà de ${formatAmount(approvalThreshold ?? 0)} Ar, un Admin ou un Modérateur doit la valider avant qu'elle compte.${
+            created.method === "CASH" ? " Ne sortez pas l'argent de la caisse avant la validation." : ""
+          }`
+        );
+      }
       setForm((prev) => ({ ...emptyForm, locationId: prev.locationId }));
       setReceiptFile(null);
       setReceiptInputKey((k) => k + 1);
@@ -387,6 +477,21 @@ export function ExpensesPage() {
       </div>
 
       {error && <p className="rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
+      {isManager && pendingToReview > 0 && statusFilter !== "pending" && (
+        <div
+          data-tour="expense-pending"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
+        >
+          <span>{plural(pendingToReview, "dépense")} de vendeur à valider.</span>
+          <button
+            type="button"
+            onClick={() => setStatusFilter("pending")}
+            className="rounded-lg bg-amber-600 px-3 py-1.5 font-medium text-white hover:bg-amber-700 dark:bg-amber-500 dark:text-slate-950 dark:hover:bg-amber-400"
+          >
+            Voir les dépenses à valider
+          </button>
+        </div>
+      )}
       {notice && (
         <p className="flex items-center justify-between rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
           {notice}
@@ -456,13 +561,23 @@ export function ExpensesPage() {
               Autre (virement, Mvola…)
             </label>
           </div>
-          {isCash && cash?.open === true && (
+          {isCash && !formNeedsApproval && cash?.open === true && (
             <p data-tour="expense-cash" className={`text-xs ${overCash ? "text-red-600 dark:text-red-400" : "text-slate-500 dark:text-slate-400"}`}>
               Espèces disponibles en caisse : {formatAmount(Math.max(0, cash.available))} Ar
               {overCash && " — montant supérieur, réglez par un autre moyen ou vérifiez la caisse."}
             </p>
           )}
         </div>
+        {formNeedsApproval && (
+          <p
+            data-tour="expense-approval"
+            className="sm:col-span-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
+          >
+            Au-delà de {formatAmount(approvalThreshold ?? 0)} Ar, la dépense devra être validée par un Admin ou un Modérateur et ne
+            comptera qu'après validation.
+            {isCash && " Ne sortez pas l'argent de la caisse avant la validation : il sera déduit à ce moment-là."}
+          </p>
+        )}
         {cashClosed && (
           <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
             <span>
@@ -613,6 +728,16 @@ export function ExpensesPage() {
             <option value="without">Sans fichier joint</option>
           </select>
         </label>
+        <label className="flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-300">
+          Statut
+          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as StatusFilter)} className={filterSelectClass}>
+            {STATUS_FILTERS.map((f) => (
+              <option key={f.value} value={f.value}>
+                {f.label}
+              </option>
+            ))}
+          </select>
+        </label>
         {hasFilters && (
           <button
             type="button"
@@ -634,9 +759,13 @@ export function ExpensesPage() {
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             Sur toutes les pages de la sélection
+            {totals.pendingCount > 0
+              ? ` · ${plural(totals.pendingCount, "dépense")} à valider (${formatAmount(totals.pendingAmount)} Ar), non comptée${totals.pendingCount > 1 ? "s" : ""}`
+              : ""}
             {totals.cancelledCount > 0
               ? ` · ${totals.cancelledCount} dépense${totals.cancelledCount > 1 ? "s" : ""} annulée${totals.cancelledCount > 1 ? "s" : ""} non comptée${totals.cancelledCount > 1 ? "s" : ""} dans les montants`
               : ""}
+            {" · les refusées ne comptent pas"}
           </p>
         </section>
       )}
@@ -668,7 +797,9 @@ export function ExpensesPage() {
               expenses.map((e) => (
                 <tr
                   key={e.id}
-                  className={`transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50 ${e.cancelledAt ? "opacity-50" : ""}`}
+                  className={`transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50 ${
+                    e.cancelledAt || e.approvalStatus === "REJECTED" ? "opacity-50" : ""
+                  }`}
                 >
                   <td className="px-4 py-2 text-slate-700 dark:text-slate-300">
                     {new Date(e.date).toLocaleString()}
@@ -680,6 +811,16 @@ export function ExpensesPage() {
                         }`}
                       >
                         Annulée
+                      </span>
+                    )}
+                    {!e.cancelledAt && e.approvalStatus === "PENDING" && (
+                      <span className="ml-2 rounded bg-amber-50 px-1.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
+                        À valider
+                      </span>
+                    )}
+                    {!e.cancelledAt && e.approvalStatus === "REJECTED" && (
+                      <span className="ml-2 rounded bg-red-50 px-1.5 py-0.5 text-xs font-medium text-red-700 dark:bg-red-500/10 dark:text-red-300">
+                        Refusée
                       </span>
                     )}
                   </td>
@@ -697,9 +838,23 @@ export function ExpensesPage() {
                         {e.cancelReason ? ` : ${e.cancelReason}` : ""}
                       </span>
                     )}
+                    {e.approvalStatus === "REJECTED" && (
+                      <span className="block text-xs text-red-600 dark:text-red-400">
+                        Refusée{e.decidedBy ? ` par ${e.decidedBy.name}` : ""}
+                        {e.decisionNote ? ` : ${e.decisionNote}` : ""}
+                      </span>
+                    )}
+                    {e.approvalStatus === "APPROVED" && (
+                      <span className="block text-xs text-slate-500 dark:text-slate-400">
+                        Validée{e.decidedBy ? ` par ${e.decidedBy.name}` : ""}
+                        {e.decisionNote ? ` : ${e.decisionNote}` : ""}
+                      </span>
+                    )}
                   </td>
                   <td
-                    className={`px-4 py-2 text-right font-medium text-slate-900 dark:text-slate-100 ${e.cancelledAt ? "line-through" : ""}`}
+                    className={`px-4 py-2 text-right font-medium text-slate-900 dark:text-slate-100 ${
+                      e.cancelledAt || e.approvalStatus === "REJECTED" ? "line-through" : ""
+                    }`}
                   >
                     {formatAmount(e.amount)} Ar
                   </td>
@@ -725,7 +880,26 @@ export function ExpensesPage() {
                       <span className="text-slate-400 dark:text-slate-500">—</span>
                     )}
                   </td>
-                  <td className="px-4 py-2 text-right">
+                  <td className="space-x-3 whitespace-nowrap px-4 py-2 text-right">
+                    {isManager && !e.cancelledAt && e.approvalStatus === "PENDING" && (
+                      <>
+                        <button
+                          type="button"
+                          data-tour="expense-approve"
+                          onClick={() => openDecision(e, "approve")}
+                          className="text-sm font-medium text-emerald-700 hover:text-emerald-900 dark:text-emerald-400 dark:hover:text-emerald-300"
+                        >
+                          Valider
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openDecision(e, "reject")}
+                          className="text-sm text-red-500 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
+                        >
+                          Refuser
+                        </button>
+                      </>
+                    )}
                     {canCancel(e) && (
                       <button
                         type="button"
@@ -758,6 +932,54 @@ export function ExpensesPage() {
           onChanged={updateReceipt}
         />
       )}
+
+      <Modal
+        open={!!decisionTarget}
+        onClose={() => setDecisionTarget(null)}
+        title={decisionTarget?.decision === "reject" ? "Refuser la dépense" : "Valider la dépense"}
+      >
+        {decisionTarget && (
+          <form onSubmit={confirmDecision} className="space-y-3 text-sm">
+            <p>
+              {decisionTarget.expense.category.name} —{" "}
+              <span className="font-medium">{formatAmount(decisionTarget.expense.amount)} Ar</span> (
+              {decisionTarget.expense.method === "CASH" ? "espèces" : "autre"}, {decisionTarget.expense.location.name}), demandée par{" "}
+              {decisionTarget.expense.createdBy.name}
+              {payeeLabel(decisionTarget.expense) ? ` pour ${payeeLabel(decisionTarget.expense)}` : ""}.
+            </p>
+            {decisionTarget.expense.note && <p className="text-slate-500 dark:text-slate-400">Note : {decisionTarget.expense.note}</p>}
+            <p className="text-slate-500 dark:text-slate-400">
+              {decisionTarget.decision === "reject"
+                ? "La dépense restera dans la liste, marquée « Refusée », et ne comptera pas."
+                : decisionTarget.expense.method === "CASH"
+                  ? `En espèces : la somme sort maintenant de la caisse de « ${decisionTarget.expense.location.name} », qui doit être ouverte et contenir assez d'espèces. La dépense est datée d'aujourd'hui.`
+                  : "La dépense comptera dès maintenant dans les dépenses et le tableau de bord."}
+            </p>
+            <Input
+              label={decisionTarget.decision === "reject" ? "Motif du refus" : "Commentaire (optionnel)"}
+              required={decisionTarget.decision === "reject"}
+              autoFocus
+              value={decisionNote}
+              onChange={(e) => setDecisionNote(e.target.value)}
+            />
+            {decisionError && (
+              <p className="rounded-lg bg-red-50 px-3 py-2 text-red-700 dark:bg-red-500/10 dark:text-red-300">{decisionError}</p>
+            )}
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="secondary" onClick={() => setDecisionTarget(null)}>
+                Retour
+              </Button>
+              <Button
+                type="submit"
+                variant={decisionTarget.decision === "reject" ? "danger" : "primary"}
+                disabled={deciding || (decisionTarget.decision === "reject" && !decisionNote.trim())}
+              >
+                {deciding ? "…" : decisionTarget.decision === "reject" ? "Refuser la dépense" : "Valider la dépense"}
+              </Button>
+            </div>
+          </form>
+        )}
+      </Modal>
 
       <Modal open={!!cancelTarget} onClose={() => setCancelTarget(null)} title="Annuler la dépense">
         {cancelTarget && (

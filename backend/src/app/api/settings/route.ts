@@ -33,6 +33,12 @@ export async function PATCH(request: Request) {
     const expiryAlertDays = Number(body.expiryAlertDays);
     const slowMovingDays = Number(body.slowMovingDays);
     const sellerMaxDiscountPercent = Number(body.sellerMaxDiscountPercent);
+    // Plafond de validation des dépenses : vide ou 0 = pas de validation.
+    const rawThreshold = body.expenseApprovalThreshold;
+    const threshold = rawThreshold === null || rawThreshold === "" || rawThreshold === undefined ? null : Number(rawThreshold);
+    if (threshold !== null && (!Number.isInteger(threshold) || threshold < 0)) {
+      return NextResponse.json({ error: "Le plafond de validation des dépenses doit être un montant entier positif" }, { status: 400 });
+    }
 
     const data = {
       name: body.name,
@@ -44,6 +50,7 @@ export async function PATCH(request: Request) {
       slowMovingDays: Number.isFinite(slowMovingDays) && slowMovingDays > 0 ? slowMovingDays : 30,
       sellerMaxDiscountPercent:
         Number.isInteger(sellerMaxDiscountPercent) && sellerMaxDiscountPercent >= 0 && sellerMaxDiscountPercent <= 100 ? sellerMaxDiscountPercent : 10,
+      expenseApprovalThreshold: threshold === null || threshold === 0 ? null : threshold,
     };
 
     const settings = await prisma.clinicSettings.upsert({

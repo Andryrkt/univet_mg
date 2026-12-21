@@ -83,6 +83,7 @@ model User {
   closedCashSessions    CashSession[]   @relation("CashSessionClosedBy")
   expenses              Expense[]
   cancelledExpenses     Expense[]       @relation("ExpenseCancelledBy")
+  decidedExpenses       Expense[]       @relation("ExpenseDecidedBy")
   sessions              UserSession[]   @relation("UserSessionUser")
   endedSessions         UserSession[]   @relation("UserSessionEndedBy")
 }
@@ -374,6 +375,15 @@ model Payment {
   createdAt    DateTime      @default(now())
 }
 
+// Validation d'une dépense : sans objet (sous le plafond ou saisie par un
+// Admin/Modérateur), à valider, validée ou refusée.
+enum ExpenseApproval {
+  NOT_REQUIRED
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 model ExpenseCategory {
   id        String    @id @default(cuid())
   name      String    @unique
@@ -417,6 +427,14 @@ model Expense {
   receiptName   String?
   receiptMime   String?
   receiptSize   Int?
+
+  // Validation : la dépense d'un vendeur au-delà du plafond des Paramètres
+  // reste PENDING (ne compte pas) jusqu'à la décision d'un Admin/Modérateur.
+  approvalStatus ExpenseApproval @default(NOT_REQUIRED)
+  decidedAt      DateTime?
+  decidedById    String?
+  decidedBy      User?     @relation("ExpenseDecidedBy", fields: [decidedById], references: [id])
+  decisionNote   String?
 
   // Annulation tracée (la dépense reste visible mais ne compte plus).
   cancelledAt   DateTime?
@@ -524,6 +542,9 @@ model ClinicSettings {
   slowMovingDays  Int      @default(30)
   // Remise manuelle maximale (en %) qu'un vendeur peut accorder.
   sellerMaxDiscountPercent Int @default(10)
+  // Plafond (Ar) au-delà duquel la dépense d'un vendeur doit être validée par
+  // un Admin ou un Modérateur. Vide = pas de validation.
+  expenseApprovalThreshold Int?
   updatedAt       DateTime @updatedAt
 }
 
