@@ -369,7 +369,7 @@ export const guides: Guide[] = [
       {
         target: "sale-payment",
         title: "4. Le paiement",
-        text: "Payé intégralement, paiement partiel (le reste reste dû) ou à crédit. En espèces, saisissez le montant reçu pour voir le rendu. « Mixte » partage le paiement entre espèces et Mvola/carte. « + Accorder une remise » sous le total permet de baisser le prix de la vente (en Ar ou en %). Cliquez enfin sur « Valider la vente ».",
+        text: "Payé intégralement, paiement partiel (le reste reste dû) ou à crédit. En espèces, saisissez le montant reçu pour voir le rendu. « Mixte » partage le paiement entre espèces et Mvola/carte. « + Accorder une remise » sous le total permet de baisser le prix de la vente (en Ar ou en %). Cliquez enfin sur « Valider la vente » : un récapitulatif propose d'imprimer le ticket ou d'enchaîner sur une nouvelle vente.",
       },
     ],
   },
