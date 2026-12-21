@@ -20,6 +20,7 @@ import {
   BookOpenIcon,
   ReceiptIcon,
   ActivityIcon,
+  StethoscopeIcon,
 } from "../components/ui/icons";
 
 export type IconComponent = (props: { className?: string }) => JSX.Element;
@@ -38,6 +39,7 @@ export const navGroups: NavGroup[] = [
     label: "Catalogue",
     items: [
       { to: "/produits", label: "Produits", icon: BoxIcon },
+      { to: "/soins", label: "Soins", icon: StethoscopeIcon },
       { to: "/categories", label: "Catégories", icon: TagIcon, roles: ["ADMIN", "MODERATOR"] },
       { to: "/unites", label: "Unités", icon: ScaleIcon, roles: ["ADMIN", "MODERATOR"] },
     ],

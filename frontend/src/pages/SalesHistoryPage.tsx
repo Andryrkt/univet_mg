@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../lib/api";
-import type { Location, Paginated, Product, Sale } from "../lib/types";
+import type { Location, Paginated, Product, Sale, Service } from "../lib/types";
 import { Modal } from "../components/ui/Modal";
 import { Input } from "../components/ui/Input";
 import { AmountInput } from "../components/ui/AmountInput";
@@ -12,7 +12,7 @@ import { formatAmount } from "../lib/format";
 import { SearchInput } from "../components/ui/SearchInput";
 import { HelpTooltip } from "../components/ui/HelpTooltip";
 import { useAuth } from "../context/AuthContext";
-import { buildSellOptions } from "./SalesPage";
+import { buildServiceOptions, buildSellOptions, saleLineName } from "../lib/sell-options";
 import { TableContainer } from "../components/ui/TableContainer";
 import { isWalkInClient } from "../lib/clients";
 import { discountSourceClass, discountSourceLabel } from "../lib/pricing";
@@ -57,6 +57,7 @@ export function SalesHistoryPage() {
   const [searchParams] = useSearchParams();
   const [sales, setSales] = useState<Sale[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [services, setServices] = useState<Service[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<Sale | null>(null);
@@ -153,8 +154,9 @@ export function SalesHistoryPage() {
 
   async function loadProducts() {
     try {
-      const data = await api.get<Product[]>("/products");
+      const [data, serviceList] = await Promise.all([api.get<Product[]>("/products"), api.get<Service[]>("/services").catch(() => [])]);
       setProducts(data.filter((p) => p.isActive));
+      setServices(serviceList);
     } catch {
       // Non bloquant : le formulaire d'ajout de produits sera simplement vide.
     }
@@ -256,7 +258,7 @@ export function SalesHistoryPage() {
     }
   }
 
-  const addOptions = selected ? buildSellOptions(products, selected.location.id) : [];
+  const addOptions = selected ? [...buildSellOptions(products, selected.location.id), ...buildServiceOptions(services)] : [];
   const selectedAddOption = addOptions.find((o) => o.key === addOptionKey);
   const addSubtotal = selectedAddOption ? selectedAddOption.unitPrice * (Number(addQuantity) || 0) : 0;
   const addChange =
@@ -284,7 +286,11 @@ export function SalesHistoryPage() {
     try {
       const updated = await api.post<Sale>(`/sales/${selected.id}/items`, {
         tzOffset: new Date().getTimezoneOffset(),
-        items: [{ productId: selectedAddOption.productId, sellUnitId: selectedAddOption.sellUnitId, quantity }],
+        items: [
+          selectedAddOption.serviceId
+            ? { serviceId: selectedAddOption.serviceId, quantity }
+            : { productId: selectedAddOption.productId, sellUnitId: selectedAddOption.sellUnitId, quantity },
+        ],
         amountPaid,
         method: addPaymentMode !== "unpaid" ? addPaymentMethod : undefined,
         cashReceived:
@@ -627,7 +633,7 @@ export function SalesHistoryPage() {
               {selected.items.map((item) => (
                 <li key={item.id} className="flex items-center justify-between py-2">
                   <span className="text-slate-700 dark:text-slate-300">
-                    {item.product.name} × {item.quantity} {item.unitLabel}
+                    {saleLineName(item)} × {item.quantity} {item.unitLabel}
                     {item.returnedQuantity > 0 && (
                       <span className="ml-2 text-xs text-slate-500 dark:text-slate-400">
                         ({item.returnedQuantity} retourné{item.returnedQuantity > 1 ? "s" : ""})
@@ -710,7 +716,7 @@ export function SalesHistoryPage() {
                   <div key={r.id}>
                     <p>
                       {new Date(r.createdAt).toLocaleString()} · {r.createdBy.name} ·{" "}
-                      {r.items.map((i) => `${i.quantity} ${i.saleItem.unitLabel} ${i.saleItem.product.name}`).join(", ")} ·{" "}
+                      {r.items.map((i) => `${i.quantity} ${i.saleItem.unitLabel} ${saleLineName(i.saleItem)}`).join(", ")} ·{" "}
                       {formatAmount(r.amount)} Ar repris
                       {Number(r.refundAmount) > 0
                         ? ` · ${formatAmount(r.refundAmount)} Ar remboursés (${r.refundMethod === "OTHER" ? "Autre" : "Espèces"})`
@@ -784,18 +790,19 @@ export function SalesHistoryPage() {
             {!selected.cancelledAt && (
               <form onSubmit={handleAddItem} className="space-y-2 border-t border-slate-200 dark:border-slate-800 pt-3">
                 <p className="flex items-center gap-1.5 text-sm font-medium text-slate-700 dark:text-slate-300">
-                  Ajouter des produits (client déjà en caisse)
-                  <HelpTooltip text="Ajoute une ligne supplémentaire à cette vente déjà validée — utile si le client, encore au comptoir, veut d'autres produits. Le paiement de cette ligne se gère séparément (intégral, partiel ou à crédit)." />
+                  Ajouter des produits ou des soins (client déjà en caisse)
+                  <HelpTooltip text="Ajoute une ligne supplémentaire à cette vente déjà validée — utile si le client, encore au comptoir, veut d'autres produits ou un soin de plus. Le paiement de cette ligne se gère séparément (intégral, partiel ou à crédit)." />
                 </p>
                 {addError && (
                   <p className="rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{addError}</p>
                 )}
-                <Select label="Produit" value={addOptionKey} onChange={(e) => setAddOptionKey(e.target.value)}>
+                <Select label="Produit ou soin" value={addOptionKey} onChange={(e) => setAddOptionKey(e.target.value)}>
                   <option value="">Sélectionner…</option>
                   {addOptions.map((o) => (
                     <option key={o.key} value={o.key} disabled={o.maxQuantity <= 0}>
-                      {o.productName} — {formatAmount(o.unitPrice)} Ar ({o.unitLabel}, stock: {o.maxQuantity}
-                      {o.expiredQuantity > 0 ? `, ${o.expiredQuantity} périmé non vendable` : ""})
+                      {o.serviceId
+                        ? `Soin : ${o.productName} — ${formatAmount(o.unitPrice)} Ar (${o.unitLabel})`
+                        : `${o.productName} — ${formatAmount(o.unitPrice)} Ar (${o.unitLabel}, stock: ${o.maxQuantity}${o.expiredQuantity > 0 ? `, ${o.expiredQuantity} périmé non vendable` : ""})`}
                     </option>
                   ))}
                 </Select>
@@ -920,7 +927,7 @@ export function SalesHistoryPage() {
                         .map((item) => (
                           <li key={item.id} className="flex items-center justify-between gap-3 text-sm text-slate-700 dark:text-slate-300">
                             <span>
-                              {item.product.name}
+                              {saleLineName(item)}
                               <span className="ml-1 text-xs text-slate-500 dark:text-slate-400">
                                 (sur {item.quantity} {item.unitLabel} à {formatAmount(item.unitPrice)} Ar)
                               </span>
@@ -931,7 +938,7 @@ export function SalesHistoryPage() {
                               max={item.quantity}
                               step={1}
                               inputMode="numeric"
-                              aria-label={`Quantité de ${item.product.name} reprise`}
+                              aria-label={`Quantité de ${saleLineName(item)} reprise`}
                               placeholder="0"
                               value={returnQuantities[item.id] ?? ""}
                               onChange={(e) => setReturnQuantities((q) => ({ ...q, [item.id]: e.target.value }))}

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../lib/api";
-import type { CashSession, Client, Location, Product } from "../lib/types";
+import type { CashSession, Client, Location, Product, Service } from "../lib/types";
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 import { AmountInput } from "../components/ui/AmountInput";
@@ -11,7 +11,7 @@ import { PlusIcon, XIcon } from "../components/ui/icons";
 import { IconButton } from "../components/ui/IconButton";
 import { HelpTooltip } from "../components/ui/HelpTooltip";
 import { formatAmount } from "../lib/format";
-import { expiredQuantity } from "../lib/expiry";
+import { buildServiceOptions, buildSellOptions, type SellOption } from "../lib/sell-options";
 import { WALK_IN_CLIENT_ID, isWalkInClient, walkInFirst } from "../lib/clients";
 import { findClientWithPhone, looksLikePhone, phoneSearchKey } from "../lib/search";
 import { clearCartDraft, loadCartDraft, saveCartDraft } from "../lib/cart-draft";
@@ -22,20 +22,6 @@ import { priceLine, discountSourceClass, discountSourceLabel, type ActivePromoti
 
 const emptyClientForm = { name: "", phone: "", email: "", address: "" };
 
-export type SellOption = {
-  key: string;
-  productId: string;
-  sellUnitId?: string;
-  barcode: string | null;
-  productName: string;
-  unitLabel: string;
-  unitPrice: number;
-  conversionFactor: number;
-  maxQuantity: number;
-  // Stock périmé à cet emplacement (dans l'unité de l'option), exclu de maxQuantity.
-  expiredQuantity: number;
-};
-
 // discountPercent : remise manuelle sur la ligne, en % (texte saisi).
 type CartLine = { key: string; quantity: number; discountPercent?: string };
 
@@ -45,41 +31,6 @@ const AUTO_TICKET_KEY = "univet-ticket-auto";
 
 function ticketUrl(saleId: string): string {
   return `/ventes/${saleId}/ticket?imprimer=1`;
-}
-
-export function buildSellOptions(products: Product[], locationId: string): SellOption[] {
-  const options: SellOption[] = [];
-  for (const p of products) {
-    // Les lots périmés restent en stock jusqu'à leur retrait mais ne sont pas vendables.
-    const expired = expiredQuantity(p, locationId);
-    const stockAtLocation = Math.max((p.stocks.find((s) => s.locationId === locationId)?.quantity ?? 0) - expired, 0);
-    options.push({
-      key: `${p.id}:base`,
-      productId: p.id,
-      barcode: p.barcode,
-      productName: p.name,
-      unitLabel: p.unit.symbol ?? p.unit.name,
-      unitPrice: Number(p.sellingPrice),
-      conversionFactor: 1,
-      maxQuantity: stockAtLocation,
-      expiredQuantity: expired,
-    });
-    for (const su of p.sellUnits) {
-      options.push({
-        key: `${p.id}:${su.id}`,
-        productId: p.id,
-        sellUnitId: su.id,
-        barcode: su.barcode,
-        productName: p.name,
-        unitLabel: su.unit.symbol ?? su.unit.name,
-        unitPrice: Number(su.sellingPrice),
-        conversionFactor: su.conversionFactor,
-        maxQuantity: Math.floor(stockAtLocation / su.conversionFactor),
-        expiredQuantity: Math.floor(expired / su.conversionFactor),
-      });
-    }
-  }
-  return options;
 }
 
 export function SalesPage() {
@@ -105,6 +56,7 @@ export function SalesPage() {
   const [scanFeedback, setScanFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [clients, setClients] = useState<Client[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [services, setServices] = useState<Service[]>([]);
   const [locations, setLocations] = useState<Location[]>([]);
   const [locationId, setLocationId] = useState("");
   const [clientId, setClientId] = useState("");
@@ -135,13 +87,20 @@ export function SalesPage() {
   const [discountReason, setDiscountReason] = useState("");
 
   useEffect(() => {
-    Promise.all([api.get<Client[]>("/clients"), api.get<Product[]>("/products"), api.get<Location[]>("/locations")])
-      .then(([c, p, l]) => {
+    Promise.all([
+      api.get<Client[]>("/clients"),
+      api.get<Product[]>("/products"),
+      api.get<Location[]>("/locations"),
+      // Catalogue des soins : non bloquant (la vente de produits reste possible).
+      api.get<Service[]>("/services").catch(() => [] as Service[]),
+    ])
+      .then(([c, p, l, sv]) => {
         setClients(walkInFirst(c));
         // Par défaut : client de passage (vente au comptoir sans fiche).
         if (c.some((cl) => isWalkInClient(cl.id))) setClientId(WALK_IN_CLIENT_ID);
         const activeProducts = p.filter((pr) => pr.isActive);
         setProducts(activeProducts);
+        setServices(sv);
         const activeLocations = l.filter((loc) => loc.isActive);
         setLocations(activeLocations);
         setLocationId(activeLocations[0]?.id ?? "");
@@ -156,7 +115,7 @@ export function SalesPage() {
             setClientId(client.id);
             if (client.animals?.some((a) => a.id === draft.animalId)) setAnimalId(draft.animalId);
           }
-          const keys = new Set(buildSellOptions(activeProducts, draft.locationId).map((o) => o.key));
+          const keys = new Set([...buildSellOptions(activeProducts, draft.locationId), ...buildServiceOptions(sv)].map((o) => o.key));
           const lines = draft.cart.filter((line) => keys.has(line.key) && Number.isInteger(line.quantity) && line.quantity > 0);
           setCart(lines);
           setRestoredLines(lines.length);
@@ -258,7 +217,9 @@ export function SalesPage() {
     };
   }, [clientId]);
 
-  const options = buildSellOptions(products, locationId);
+  const productOptions = buildSellOptions(products, locationId);
+  const serviceOptions = buildServiceOptions(services);
+  const options = [...productOptions, ...serviceOptions];
   const locationName = locations.find((l) => l.id === locationId)?.name;
 
   function changeLocation(newLocationId: string) {
@@ -423,8 +384,7 @@ export function SalesPage() {
           const option = options.find((o) => o.key === l.key)!;
           const discountPercent = Number(l.discountPercent) || 0;
           return {
-            productId: option.productId,
-            sellUnitId: option.sellUnitId,
+            ...(option.serviceId ? { serviceId: option.serviceId } : { productId: option.productId, sellUnitId: option.sellUnitId }),
             quantity: l.quantity,
             discountPercent: discountPercent > 0 ? discountPercent : undefined,
           };
@@ -601,7 +561,7 @@ export function SalesPage() {
             disabled={!locationId || cashOpen !== true}
           >
             <option value="">Ajouter un produit…</option>
-            {options.map((o) => (
+            {productOptions.map((o) => (
               <option key={o.key} value={o.key} disabled={o.maxQuantity <= 0} data-search={o.barcode ?? undefined}>
                 {o.productName} — {formatAmount(o.unitPrice)} Ar ({o.unitLabel}, stock: {o.maxQuantity}
                 {o.expiredQuantity > 0 ? `, ${o.expiredQuantity} périmé non vendable` : ""})
@@ -609,6 +569,29 @@ export function SalesPage() {
             ))}
           </Select>
         </div>
+        {serviceOptions.length > 0 && (
+          <div data-tour="sale-service">
+            <Select
+              label={
+                <span className="inline-flex items-center gap-1.5">
+                  Ajouter un soin
+                  <HelpTooltip text="Consultation, vaccination, chirurgie, hospitalisation… Les soins du catalogue se vendent dans la même vente que les produits, sans stock. La remise fidélité et la remise manuelle s'appliquent comme pour un produit ; les promotions ne portent que sur les produits." />
+                </span>
+              }
+              value=""
+              onChange={(e) => addOption(e.target.value)}
+              disabled={!locationId || cashOpen !== true}
+            >
+              <option value="">Ajouter un soin…</option>
+              {serviceOptions.map((o) => (
+                <option key={o.key} value={o.key} data-search={o.category ?? undefined}>
+                  {o.productName} — {formatAmount(o.unitPrice)} Ar / {o.unitLabel}
+                  {o.category ? ` (${o.category})` : ""}
+                </option>
+              ))}
+            </Select>
+          </div>
+        )}
 
         {restoredLines > 0 && cart.length > 0 && (
           <div
@@ -616,7 +599,7 @@ export function SalesPage() {
             className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-800 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-200"
           >
             <span>
-              Panier en cours repris ({restoredLines} produit{restoredLines > 1 ? "s" : ""}). Les prix et le stock sont ceux d'aujourd'hui.
+              Panier en cours repris ({restoredLines} ligne{restoredLines > 1 ? "s" : ""}). Les prix et le stock sont ceux d'aujourd'hui.
             </span>
             <button type="button" onClick={() => setRestoredLines(0)} className="font-medium underline hover:no-underline">
               OK
@@ -639,7 +622,7 @@ export function SalesPage() {
           <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-sm">
             <thead className="bg-slate-50 dark:bg-slate-950">
               <tr>
-                <th className="px-4 py-2 text-left font-medium text-slate-600 dark:text-slate-400">Produit</th>
+                <th className="px-4 py-2 text-left font-medium text-slate-600 dark:text-slate-400">Produit / soin</th>
                 <th className="px-4 py-2 text-right font-medium text-slate-600 dark:text-slate-400">PU</th>
                 <th className="px-4 py-2 text-right font-medium text-slate-600 dark:text-slate-400">Qté</th>
                 <th className="px-4 py-2 text-right font-medium text-slate-600 dark:text-slate-400">
@@ -671,6 +654,9 @@ export function SalesPage() {
                   return (
                     <tr key={line.key} className="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50">
                       <td className="px-4 py-2 text-slate-700 dark:text-slate-300">
+                        {option.serviceId && (
+                          <span className="mr-1.5 rounded-full bg-teal-50 px-2 py-0.5 text-xs font-medium text-teal-700 dark:bg-teal-500/10 dark:text-teal-300">Soin</span>
+                        )}
                         {option.productName} <span className="text-xs text-slate-400 dark:text-slate-500">({option.unitLabel})</span>
                         {price.source && (
                           <span className={`ml-2 rounded-full px-2 py-0.5 text-xs font-medium ${discountSourceClass[price.source]}`} title={price.label ?? undefined}>
